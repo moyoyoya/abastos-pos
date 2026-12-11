@@ -92,10 +92,25 @@ Day totals and inventory are adjusted by the difference. Every edit keeps the ve
 
 ## Selling
 Payment defaults to Efectivo (tap another method if needed); "efectivo recibido" isn't asked. A sale is: products → Cobrar.
+Optional **note per item** ("+ nota" on a cart line: "mucha azúcar", "sin crema"). The note covers the whole line ("2 Latte"
+→ "1 con mucha azúcar"), so tickets stay short; lines of the same product with the same note merge. Notes show in the cart, Ventas and open
+orders, print under the item on every ticket, appear in edit history, and export in the sales CSV (`nota_producto`).
+(Older sales may still carry a sale-level `note`; it's still shown.)
+
+## Pedidos (orders charged at the end)
+- In the sale, **Pedido** saves the items (with their notes) as an open order in `orders/{id}`, synced to every phone, and
+  prints a kitchen ticket (comanda): small "PEDIDO hh:mm · who" title, then each item in big letters with its note
+  underneath; no logo or prices. No questions asked.
+- A small "Pedidos abiertos: N" chip on Vender opens the list: **Abrir / cobrar** (loads it into the cart: change items and
+  tap Guardar, or charge it), **Imprimir comanda** (marked MODIFICADO if it changed), **Cancelar**.
+- An open order counts nowhere. Charging it creates a normal sale (with `orderId`) and closes the order in the same write.
+- Needs the `orders` rule (in both `firestore.rules` and `firestore-qa.rules`).
 
 ## Receipt printer (per phone)
 - Generic 58 mm Bluetooth thermal printers (ESC/POS). Más → Respaldo y ajustes → Impresora de tickets → Conectar impresora.
-- Each sale prints 2 copies (COPIA CLIENTE, COPIA NEGOCIO) when "Imprimir al cobrar" is on. Ventas → Imprimir reprints.
+- Cobrar prints the business copy (COPIA NEGOCIO) when "Imprimir la copia del negocio al cobrar" is on.
+- The customer copy is optional: tick "Ticket para el cliente" in the sale. It waits for a tap after the business copy,
+  so there's time to tear off the first ticket (the printer has no cutter). Ventas → Imprimir reprints either copy.
 - Uses Web Bluetooth: works in Chrome on Android. Browsers on iPhone don't support it; use the free "Bluefy" app there.
 - A print failure never blocks or loses a sale.
 
@@ -106,7 +121,7 @@ Payment defaults to Efectivo (tap another method if needed); "efectivo recibido"
 
 ## Publishing an update
 1. Upload the changed files to the repo (GitHub Pages redeploys in about a minute).
-2. Bump `VERSION = 'abastos-pos-v21'` in `sw.js` to the next number.
+2. Bump `VERSION = 'abastos-pos-v26'` in `sw.js` to the next number.
 3. Phones pick up the new version the next times they open the app with internet.
 
 ## Backups

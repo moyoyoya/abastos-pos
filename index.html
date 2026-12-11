@@ -73,6 +73,12 @@ h2::before{content:"✱ ";color:var(--accent)}
 #cartList,.list,.mov-list{list-style:none;margin:0;padding:0}
 .cart-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .cart-item .name{flex:1}
+.cart-item{flex-wrap:wrap}
+.it-note{display:block;margin-top:2px;font-size:14px;color:var(--accent);font-style:italic}
+.add-note{background:none;border:0;padding:2px 0;margin-top:2px;color:var(--muted);font-size:13px;text-decoration:underline;min-height:0;cursor:pointer;font-family:inherit;text-transform:none;letter-spacing:0}
+.note-edit{display:flex;gap:6px;width:100%;margin-top:4px}
+.note-edit input{margin:0;flex:1;font-size:16px;padding:8px 10px}
+.note-edit button{min-height:0;padding:8px 14px}
 .qty{display:flex;align-items:center;gap:6px}
 .qty button{min-height:40px;min-width:40px;padding:0;background:var(--accent-soft);font-size:20px}
 .total-row{display:flex;justify-content:space-between;align-items:baseline;font-size:24px;margin:12px 0;text-transform:uppercase;border-top:2px solid var(--rule);padding-top:10px}
@@ -81,6 +87,13 @@ h2::before{content:"✱ ";color:var(--accent)}
 .seg button.on{background:var(--ink);color:var(--paper)}
 .change{margin:6px 0 10px;font-size:18px}
 .cart-actions{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:12px}
+.cart-actions.three{grid-template-columns:1fr 1fr 1.6fr}
+.orders-bar{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;padding:6px 12px;min-height:0;border:1px solid var(--line);border-radius:999px;background:var(--accent-soft);color:var(--ink);font-family:var(--display);font-size:14px;letter-spacing:.03em;cursor:pointer}
+.orders-bar .n{font-weight:700}
+.order-items{margin:6px 0;padding-left:18px;font-size:16px}
+.list .order-items li{display:list-item;border:0;background:none;padding:1px 0;margin:0;box-shadow:none;border-radius:0;min-height:0}
+#ordersDialog{width:min(560px,94vw)}
+#ordersList{max-height:62vh;overflow:auto}
 .stock-warn{margin-top:10px;padding:8px 10px;border-radius:6px;background:var(--low-bg);color:var(--low-ink);font-size:14px}
 .list li{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:8px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .meta{color:var(--muted);font-size:14px}
@@ -205,6 +218,9 @@ body:not(.can-super) .need-super{display:none!important}
 .sub-h{font-family:var(--display);text-transform:uppercase;letter-spacing:.04em;font-size:16px;margin:16px 0 4px}
 .progress{font-family:var(--display);margin:8px 0}
 .list li.sale{display:block}
+.sale-note{margin:6px 0 2px;padding:6px 10px;background:var(--accent-soft);border-radius:8px;font-size:15px}
+.cart-extra{margin-top:12px;display:grid;gap:8px}
+.cart-extra input#saleNote{margin:0}
 .sale-head{display:flex;justify-content:space-between;align-items:center;gap:6px 10px;flex-wrap:wrap;font-size:15px}
 .sale-items{margin:8px 0 4px}
 .sale-items td{padding:5px 4px;font-size:15px}
@@ -306,6 +322,7 @@ body:not(.can-super) .need-super{display:none!important}
   <section id="tab-sell" class="tab">
     <div class="sell-layout">
       <div>
+        <button type="button" id="ordersBar" class="orders-bar hidden"></button>
         <div class="sell-tools">
           <input id="productSearch" type="search" placeholder="Buscar producto">
           <div id="catChips" class="chips"></div>
@@ -321,12 +338,17 @@ body:not(.can-super) .need-super{display:none!important}
         <div class="total-row"><span>Total</span><strong id="cartTotal"></strong></div>
         <div class="hint">Forma de pago</div>
         <div id="paymentButtons" class="seg"></div>
+        <div class="cart-extra">
+          <input id="saleNote" type="hidden">
+          <label class="check hidden" id="clientCopyRow"><input type="checkbox" id="clientCopy"> Ticket para el cliente</label>
+        </div>
         <div id="cashBox" class="hidden" hidden>
           <label>Efectivo recibido<input id="cashReceived" type="text" inputmode="decimal"></label>
           <div class="change">Cambio: <strong id="changeDue">—</strong></div>
         </div>
-        <div class="cart-actions">
+        <div class="cart-actions three" id="cartActions">
           <button id="clearCart" class="secondary">Limpiar</button>
+          <button id="saveOrder" class="secondary">Pedido</button>
           <button id="completeSale" class="primary">Cobrar</button>
         </div>
       </aside>
@@ -584,8 +606,8 @@ body:not(.can-super) .need-super{display:none!important}
     <div class="card">
       <h2>Impresora de tickets</h2>
       <p id="printerStatus"></p>
-      <p class="hint">Impresoras térmicas Bluetooth de 58 mm. Se conecta una vez en cada teléfono. Cada venta imprime 2 copias: cliente y negocio. En iPhone, Safari y Chrome no tienen Bluetooth: abre la app en "Bluefy".</p>
-      <label class="check"><input type="checkbox" id="printAuto"> Imprimir al cobrar</label>
+      <p class="hint">Impresoras térmicas Bluetooth de 58 mm. Se conecta una vez en cada teléfono. Al cobrar sale la copia del negocio; la del cliente solo si se marca "Ticket para el cliente" en la venta. En iPhone, Safari y Chrome no tienen Bluetooth: abre la app en "Bluefy".</p>
+      <label class="check"><input type="checkbox" id="printAuto"> Imprimir la copia del negocio al cobrar</label>
       <div class="row">
         <button type="button" class="primary" id="printerConnect">Conectar impresora</button>
         <button type="button" class="secondary" id="printerTest">Imprimir prueba</button>
@@ -622,6 +644,21 @@ body:not(.can-super) .need-super{display:none!important}
   <div class="dialog-actions">
     <button type="button" class="secondary" id="askCancel">Cancelar</button>
     <button type="button" class="primary" id="askOk">Aceptar</button>
+  </div>
+</dialog>
+<dialog id="ordersDialog">
+  <h2>Pedidos abiertos</h2>
+  <p class="hint">Se cobran al final. Mientras estén abiertos no cuentan en ventas, caja ni inventario.</p>
+  <ul id="ordersList" class="list"></ul>
+  <div class="dialog-actions"><button type="button" class="primary" id="ordersClose">Cerrar</button></div>
+</dialog>
+<dialog id="printDialog">
+  <h2 id="printDialogTitle">Imprimir ticket</h2>
+  <p id="printDialogText" class="hint"></p>
+  <div class="dialog-actions" style="flex-wrap:wrap">
+    <button type="button" class="secondary" data-copy="">Cancelar</button>
+    <button type="button" class="secondary" data-copy="COPIA NEGOCIO" id="printDialogShop">Copia negocio</button>
+    <button type="button" class="primary" data-copy="COPIA CLIENTE" id="printDialogClient">Copia cliente</button>
   </div>
 </dialog>
 <dialog id="priceDialog">
@@ -675,8 +712,15 @@ const ENVS = {
     superUid: 'pNHsoXTZelQyNl785pceyifj30b2'
   },
   qa: {
-    config: null, // QA_CONFIG: the firebaseConfig of the QA project goes here
-    superUid: ''  // QA_SUPER_UID: your User UID in the QA project
+    config: {
+      apiKey: 'AIzaSyCvE_-OsZeSV6iWQkk7EPDsvzC-aeaCzKE',
+      authDomain: 'abastosbrew-qa.firebaseapp.com',
+      projectId: 'abastosbrew-qa',
+      storageBucket: 'abastosbrew-qa.firebasestorage.app',
+      messagingSenderId: '309034934981',
+      appId: '1:309034934981:web:c255b61cc224ced1a3c6ac'
+    },
+    superUid: '0O4fjAbmK3Y0p91J28YdJAUlDsz2'
   }
 };
 const ENV = /-qa(\/|$)/.test(location.pathname) || new URLSearchParams(location.search).has('qa') ? 'qa' : 'prod';
@@ -724,6 +768,7 @@ let me = null; // { uid, email, name, role }
 const live = { users: [], sales: [], expenses: [], closures: [], stats: [], movements: [] };
 let salesFrom = '', liveFrom = '', liveDay = '', productsFromServer = false;
 let preparations = [];
+let openOrders = [], orderOpen = null; // pedidos: orders waiting to be charged; orderOpen = the one loaded in the cart
 let menuBase = null, menuBaseSaving = false; // settings/menuBase: the menu "Restaurar menú base" goes back to
 
 /* ================= almacenamiento local (solo preferencias de este teléfono) ================= */
@@ -977,6 +1022,7 @@ function startLive() {
   sub('products', col('products'), snap => { products = docsOf(snap); if (!snap.metadata.fromCache) productsFromServer = true; });
   sub('inventory', col('inventory'), snap => { inventory = docsOf(snap); });
   sub('preparations', col('preparations'), snap => { preparations = docsOf(snap); });
+  sub('orders', ff.query(col('orders'), ff.where('status', '==', 'open')), snap => { openOrders = docsOf(snap); });
   sub('settings', dref('settings', 'main'), snap => { settings = { ...DEFAULT_SETTINGS, ...(snap.exists() ? snap.data() : {}) }; });
   sub('menuBase', dref('settings', 'menuBase'), snap => { menuBase = snap.exists() ? snap.data() : null; });
   sub('users', col('users'), snap => { live.users = docsOf(snap); });
@@ -1005,7 +1051,7 @@ function scheduleRender() { clearTimeout(renderTimer); renderTimer = setTimeout(
 const currentTab = () => (document.querySelector('.tab:not(.hidden)')?.id || 'tab-sell').replace('tab-', '');
 function renderLive() {
   if (!me) return;
-  applyRoleUI(); renderHeader(); renderSync(); renderProductGrid(); renderCart(); checkBackupReminder(); autoSaveMenuBase();
+  applyRoleUI(); renderHeader(); renderSync(); checkOpenOrder(); renderProductGrid(); renderCart(); renderOrders(); checkBackupReminder(); autoSaveMenuBase();
   const t = currentTab();
   if (t === 'products') renderProductList();
   if (t === 'sales') renderSales();
@@ -1130,7 +1176,7 @@ $('#authSignOut').addEventListener('click', () => fa.signOut(auth));
 function resetSession() {
   stopLive();
   if (profileUnsub) { profileUnsub(); profileUnsub = null; }
-  me = null; products = []; inventory = []; preparations = []; settings = { ...DEFAULT_SETTINGS }; productsFromServer = false; menuBase = null;
+  me = null; products = []; inventory = []; preparations = []; openOrders = []; orderOpen = null; settings = { ...DEFAULT_SETTINGS }; productsFromServer = false; menuBase = null;
   Object.keys(live).forEach(k => { live[k] = []; });
   cart.clear(); payment = null;
   closeLock();
@@ -1402,7 +1448,7 @@ function renderProductGrid() {
 }
 $('#productSearch').addEventListener('input', renderProductGrid);
 function addToCart(productId, channel, variantId = '') {
-  const key = `${productId}|${channel}|${variantId || ''}`;
+  const key = `${productId}|${channel}|${variantId || ''}|`;
   cart.set(key, (cart.get(key) || 0) + 1);
   renderCart();
   bumpCartBar();
@@ -1455,7 +1501,11 @@ dialog.addEventListener('click', e => {
 
 // While editing a past sale, items keep the price they were sold at, even if the menu changed since.
 let editing = null; // { sale, prices: Map(key → unitPrice), info: Map(key → original item) }
-const itemKey = i => `${i.productId}|${i.channel || 'tienda'}|${i.variantId || ''}`;
+// A cart line is product + channel + variant + note: "1 Latte, mucha azúcar" and "1 Latte" are separate lines.
+const itemKey = i => `${i.productId}|${i.channel || 'tienda'}|${i.variantId || ''}|${encodeURIComponent(i.note || '')}`;
+const keyNote = key => decodeURIComponent(key.split('|')[3] || '');
+const withNote = (key, note) => key.split('|').slice(0, 3).join('|') + '|' + encodeURIComponent(note);
+let noteEditKey = null; // the cart line whose note is being typed
 const cartItems = () => [...cart].map(([key, qty]) => {
   const [id, channel, vid] = key.split('|');
   const orig = editing?.info.get(key);
@@ -1463,7 +1513,7 @@ const cartItems = () => [...cart].map(([key, qty]) => {
   if (!p) { if (!orig) return null; p = { id, name: orig.name, price: orig.unitPrice, recipe: [], variants: [] }; }
   const v = variantOf(p, vid) || (orig?.variant ? { id: vid, name: orig.variant, extra: 0, recipe: [] } : null);
   const price = editing?.prices.has(key) ? editing.prices.get(key) : unitPrice(p, channel, v);
-  return { key, p, v, channel, qty, price };
+  return { key, p, v, channel, qty, price, note: keyNote(key) || null };
 }).filter(Boolean);
 const cartTotal = () => cartItems().reduce((s, i) => s + i.price * i.qty, 0);
 function cartConsumption() {
@@ -1474,11 +1524,16 @@ function cartConsumption() {
 }
 function renderCart() {
   const items = cartItems();
-  $('#cartList').innerHTML = items.length ? items.map(({ key, p, v, channel, qty, price }) =>
-    `<li class="cart-item"><span class="name">${esc(p.name)}${v ? ` · ${esc(v.name)}` : ''}${channel === 'delivery' ? '<span class="chan">Delivery</span>' : ''}<br><span class="hint">${money(price)} c/u</span></span>
+  const typing = document.activeElement && document.activeElement.id === 'noteInput' ? document.activeElement.value : null;
+  $('#cartList').innerHTML = items.length ? items.map(({ key, p, v, channel, qty, price, note }) =>
+    `<li class="cart-item"><span class="name">${esc(p.name)}${v ? ` · ${esc(v.name)}` : ''}${channel === 'delivery' ? '<span class="chan">Delivery</span>' : ''}<br><span class="hint">${money(price)} c/u</span>
+       ${note ? `<span class="it-note">→ ${esc(note)}</span>` : ''}
+       ${noteEditKey === key ? '' : `<button type="button" class="add-note" data-note="${esc(key)}">${note ? 'editar nota' : '+ nota'}</button>`}</span>
      <span class="qty"><button data-dec="${key}" aria-label="Menos">−</button><strong>${qty}</strong><button data-inc="${key}" aria-label="Más">+</button></span>
-     <strong>${money(price * qty)}</strong></li>`
+     <strong>${money(price * qty)}</strong>
+     ${noteEditKey === key ? `<div class="note-edit"><input id="noteInput" maxlength="80" autocomplete="off" placeholder="Ej.: 1 con mucha azúcar, sin crema" value="${esc(note || '')}" aria-label="Nota del producto"><button type="button" class="primary" id="noteOk">OK</button></div>` : ''}</li>`
   ).join('') : '<li class="hint" style="padding:8px 0">Toca productos para agregarlos.</li>';
+  if (noteEditKey && $('#noteInput')) { if (typing !== null) $('#noteInput').value = typing; $('#noteInput').focus(); }
   const short = cartConsumption().map(c => ({ c, i: invById(c.itemId) })).filter(({ c, i }) => i.stock < c.qty);
   $('#cartStockWarn').classList.toggle('hidden', !short.length);
   $('#cartStockWarn').textContent = short.length
@@ -1487,22 +1542,53 @@ function renderCart() {
   $('#cartTotal').textContent = money(cartTotal());
   if (payment && !settings.paymentMethods.includes(payment)) payment = null;
   if (!payment) payment = defaultPayment();
+  $('#clientCopyRow').classList.toggle('hidden', !!editing || !btSupported() || !printer.name);
   $('#paymentButtons').innerHTML = settings.paymentMethods.map(m =>
     `<button data-pay="${esc(m)}" class="${m === payment ? 'on' : ''}">${esc(m)}</button>`).join('');
   const n = items.reduce((t, i) => t + i.qty, 0);
-  $('#cartBar').classList.toggle('hidden', n === 0 && !editing);
-  $('#cartBarCount').textContent = (editing ? 'Editando · ' : '') + `${n} producto${n === 1 ? '' : 's'}`;
-  $('#cartTitle').textContent = editing ? 'Editar venta' : 'Venta actual';
+  $('#cartBar').classList.toggle('hidden', n === 0 && !editing && !orderOpen);
+  $('#cartBarCount').textContent = (editing ? 'Editando · ' : orderOpen ? 'Pedido · ' : '') + `${n} producto${n === 1 ? '' : 's'}`;
+  $('#cartTitle').textContent = editing ? 'Editar venta' : orderOpen ? 'Pedido abierto' : 'Venta actual';
   $('#completeSale').textContent = editing ? 'Guardar cambios' : 'Cobrar';
-  $('#clearCart').textContent = editing ? 'Cancelar' : 'Limpiar';
-  $('#editBanner').classList.toggle('hidden', !editing);
+  $('#clearCart').textContent = editing ? 'Cancelar' : orderOpen ? 'Salir' : 'Limpiar';
+  $('#saveOrder').classList.toggle('hidden', !!editing);
+  $('#saveOrder').textContent = orderOpen ? 'Guardar' : 'Pedido';
+  $('#cartActions').classList.toggle('three', !editing);
+  $('#editBanner').classList.toggle('hidden', !editing && !orderOpen);
   if (editing) {
     const s = editing.sale, time = fmtTime(s.createdAt);
     $('#editBanner').textContent = `Editando la venta de las ${time}${s.createdBy?.name ? ' de ' + s.createdBy.name : ''} (${money(s.total)}). Agrega o quita productos y toca "Guardar cambios".`;
+  } else if (orderOpen) {
+    $('#editBanner').textContent = `Pedido de las ${fmtTime(orderOpen.createdAt)}: agrega o quita productos y toca "Guardar", o "Cobrar" para cerrarlo.`;
   }
   $('#cartBarTotal').textContent = money(cartTotal());
-  if (!n && !editing) closeCart();
+  if (!n && !editing && !orderOpen) closeCart();
 }
+// The note covers the whole line: "2 Latte" + note "1 con mucha azúcar" stays one line, so the ticket stays short.
+// If another line of the same product ends up with the same note, they merge.
+function applyNote() {
+  const key = noteEditKey, inp = $('#noteInput');
+  noteEditKey = null;
+  if (!key || !inp || !cart.has(key)) return renderCart();
+  const text = inp.value.trim().replace(/\s+/g, ' '), old = keyNote(key), qty = cart.get(key);
+  if (text === old) return renderCart();
+  const target = withNote(key, text);
+  const move = qty;
+  // Rebuild the cart in the same order, with the noted unit right below (or in place of) its original line.
+  const entries = [];
+  for (const [k, q] of cart) {
+    if (k === target) continue;
+    if (k === key) {
+      if (q - move > 0) entries.push([k, q - move]);
+      entries.push([target, (cart.get(target) || 0) + move]);
+    } else entries.push([k, q]);
+  }
+  cart.clear(); entries.forEach(([k, q]) => cart.set(k, q));
+  // keep the price of a line being edited from a past sale
+  if (editing && editing.prices.has(key)) { editing.prices.set(target, editing.prices.get(key)); editing.info.set(target, { ...editing.info.get(key), note: text || null }); }
+  renderCart();
+}
+$('#cartList').addEventListener('keydown', e => { if (e.target.id === 'noteInput' && e.key === 'Enter') { e.preventDefault(); applyNote(); } });
 const openCart = () => document.body.classList.add('cart-open');
 const closeCart = () => document.body.classList.remove('cart-open');
 $('#cartBar').addEventListener('click', openCart);
@@ -1519,6 +1605,9 @@ function updateChange() {
 }
 $('#cashReceived').addEventListener('input', updateChange);
 $('#cartList').addEventListener('click', e => {
+  const nb = e.target.closest('[data-note]');
+  if (nb) { noteEditKey = nb.dataset.note; renderCart(); return; }
+  if (e.target.closest('#noteOk')) { applyNote(); return; }
   const inc = e.target.closest('[data-inc]'), dec = e.target.closest('[data-dec]');
   if (inc) cart.set(inc.dataset.inc, cart.get(inc.dataset.inc) + 1);
   if (dec) {
@@ -1533,8 +1622,9 @@ $('#paymentButtons').addEventListener('click', e => {
   payment = b.dataset.pay;
   renderCart();
 });
-function endEdit() { editing = null; cart.clear(); payment = null; $('#cashReceived').value = ''; renderCart(); }
+function endEdit() { noteEditKey = null; editing = null; cart.clear(); payment = null; $('#cashReceived').value = ''; $('#saleNote').value = ''; renderCart(); }
 $('#clearCart').addEventListener('click', () => {
+  if (orderOpen) { leaveOrder(); toast('El pedido sigue abierto.'); return; }
   const wasEditing = !!editing;
   endEdit();
   if (wasEditing) { toast('Edición cancelada.'); showTab('sales'); }
@@ -1542,6 +1632,7 @@ $('#clearCart').addEventListener('click', () => {
 async function startEdit(sale) {
   if (!requireAdmin()) return;
   if (sale.voided) return toast('Reactiva la venta antes de editarla.');
+  if (orderOpen) leaveOrder();
   if (!editing && cart.size && !(await ask({ title: 'Hay una venta en curso', text: 'Si editas otra venta, la venta actual se borra. ¿Continuar?', ok: 'Continuar' }))) return;
   cart.clear();
   editing = { sale, prices: new Map(), info: new Map() };
@@ -1550,7 +1641,7 @@ async function startEdit(sale) {
     cart.set(k, (cart.get(k) || 0) + i.qty);
     editing.prices.set(k, i.unitPrice); editing.info.set(k, i);
   });
-  payment = sale.paymentMethod; $('#cashReceived').value = '';
+  payment = sale.paymentMethod; $('#cashReceived').value = ''; $('#saleNote').value = sale.note || '';
   showTab('sell');
   renderCart(); openCart();
 }
@@ -1570,9 +1661,9 @@ function saveEdit(items, total, cashReceived, change) {
   const old = editing.sale, now = nowIso();
   const consumption = cartConsumption();
   const updated = {
-    items: items.map(({ p, v, channel, qty, price }) => ({ productId: p.id, name: p.name, variantId: v ? v.id : null, variant: v ? v.name : null, channel, unitPrice: price, qty })),
-    total, paymentMethod: payment, cashReceived, change, consumption, editedBy: byMe(), editedAt: now,
-    edits: [...(old.edits || []), { at: now, by: byMe(), total: old.total, paymentMethod: old.paymentMethod, items: old.items }]
+    items: items.map(({ p, v, channel, qty, price, note }) => ({ productId: p.id, name: p.name, variantId: v ? v.id : null, variant: v ? v.name : null, channel, unitPrice: price, qty, note })),
+    total, paymentMethod: payment, cashReceived, change, consumption, note: $('#saleNote').value.trim() || null, editedBy: byMe(), editedAt: now,
+    edits: [...(old.edits || []), { at: now, by: byMe(), total: old.total, paymentMethod: old.paymentMethod, note: old.note || null, items: old.items }]
   };
   const newSale = { ...old, ...updated };
   const b1 = ff.writeBatch(fs);
@@ -1600,8 +1691,10 @@ $('#completeSale').addEventListener('click', () => {
   const consumption = cartConsumption();
   const sale = {
     id: uid(), createdAt: now.toISOString(), day: localDay(now),
-    items: items.map(({ p, v, channel, qty, price }) => ({ productId: p.id, name: p.name, variantId: v ? v.id : null, variant: v ? v.name : null, channel, unitPrice: price, qty })),
+    items: items.map(({ p, v, channel, qty, price, note }) => ({ productId: p.id, name: p.name, variantId: v ? v.id : null, variant: v ? v.name : null, channel, unitPrice: price, qty, note })),
     total, paymentMethod: payment, cashReceived, change, voided: false,
+    note: $('#saleNote').value.trim() || null,
+    orderId: orderOpen ? orderOpen.id : null, orderLabel: orderOpen ? orderOpen.label || null : null,
     consumption, // exactly what was taken from inventory, so voiding can give it back
     createdBy: byMe()
   };
@@ -1609,20 +1702,32 @@ $('#completeSale').addEventListener('click', () => {
   const b1 = ff.writeBatch(fs);
   b1.set(dref('sales', sale.id), sale);
   b1.set(dref('dailyStats', sale.day), statsPayload(sale, 1), { merge: true });
+  if (orderOpen) b1.update(dref('orders', orderOpen.id), { status: 'done', saleId: sale.id, closedAt: sale.createdAt, closedBy: byMe() });
   commit(b1, 'guardar la venta');
+  orderOpen = null;
   const b2 = ff.writeBatch(fs);
   const alerts = consumption.map(c => invById(c.itemId)).filter(Boolean)
     .map(i => ({ ...i, stock: round3(i.stock - consumption.find(c => c.itemId === i.id).qty) }))
     .filter(i => itemStatus(i) !== 'ok').map(i => `quedan ${fmtQty(i.stock)} ${i.unit} de ${i.name}`);
   if (stockChanges(b2, consumption.map(c => ({ itemId: c.itemId, delta: -c.qty })), 'venta', sale.id)) commit(b2, 'descontar el inventario');
-  const paidWith = payment;
-  cart.clear(); payment = null; $('#cashReceived').value = '';
+  const paidWith = payment, wantsClient = $('#clientCopy').checked && !$('#clientCopyRow').classList.contains('hidden');
+  cart.clear(); payment = null; $('#cashReceived').value = ''; $('#saleNote').value = ''; $('#clientCopy').checked = false;
   renderCart();
   let msg = `Venta guardada · ${money(total)} · ${paidWith}`;
   if (alerts.length) msg += ' ⚠ ' + alerts.join('; ');
   toast(msg, alerts.length ? 6000 : 3200);
-  if (printer.auto) printSale(sale);
+  printAfterSale(sale, wantsClient);
 });
+// The shop keeps the business copy; the customer's copy only when asked for. When both are wanted, the second one waits
+// for a tap, so there's time to tear off the first (the printer has no cutter).
+async function printAfterSale(sale, wantsClient) {
+  if (printer.auto) {
+    const ok = await printSale(sale, { copies: ['COPIA NEGOCIO'] });
+    if (!ok || !wantsClient) return;
+    if (!(await ask({ title: 'Copia del cliente', text: 'Corta el ticket del negocio y toca Imprimir para sacar el del cliente.', ok: 'Imprimir' }))) return;
+  } else if (!wantsClient) return;
+  printSale(sale, { copies: ['COPIA CLIENTE'] });
+}
 
 /* ================= impresora ================= */
 // Generic 58 mm Bluetooth thermal printers speak ESC/POS over BLE. Web Bluetooth only exists in Chrome/Edge on
@@ -1712,7 +1817,9 @@ function receiptBytes(sale, copyLabel) {
     txt(twoCol(`${i.qty}x ${i.name}`, money(i.unitPrice * i.qty)));
     const extra = [i.variant, i.channel === 'delivery' ? 'Delivery' : ''].filter(Boolean).join(' · ');
     if (extra) txt('   ' + extra);
+    if (i.note) wrapText('> ' + i.note, RECEIPT_COLS - 3).forEach(l => txt('   ' + l));
   });
+  if (sale.note) { rule(); wrapText('Nota: ' + sale.note, RECEIPT_COLS).forEach(txt); }
   rule();
   b.push(...ESC.tall, ...ESC.boldOn); txt(twoCol('TOTAL', money(sale.total))); b.push(...ESC.normal, ...ESC.boldOff);
   txt('Pago: ' + (sale.paymentMethod || ''));
@@ -1731,7 +1838,25 @@ async function sendBytes(char, bytes) {
   }
 }
 // Two copies per sale: one for the customer, one for the shop.
-function printSale(sale, { ask: manual = false } = {}) {
+// Kitchen ticket ("comanda"): internal, no branding or prices, bigger letters so it reads from a distance.
+function kitchenBytes(o, modified = false) {
+  const b = [], txt = t => b.push(...encode437(t + '\n')), rule = () => txt('-'.repeat(RECEIPT_COLS));
+  const hm = fmtTime(o.createdAt).replace(/\s*[ap]\.\s*m\./i, '');
+  b.push(...ESC.init, ...ESC.center, ...ESC.boldOn); txt(`PEDIDO ${hm}${o.createdBy?.name ? ' · ' + o.createdBy.name : ''}`); b.push(...ESC.boldOff);
+  if (modified) { b.push(...ESC.boldOn); txt('MODIFICADO ' + fmtTime(o.updatedAt || nowIso())); b.push(...ESC.boldOff); }
+  b.push(...ESC.left); rule();
+  o.items.forEach(i => {
+    b.push(...ESC.tall, ...ESC.boldOn); wrapText(`${i.qty} ${i.name}${i.variant ? ' ' + i.variant : ''}`, RECEIPT_COLS).forEach(txt);
+    b.push(...ESC.boldOff);
+    if (i.note) wrapText('> ' + i.note, RECEIPT_COLS - 2).forEach((l, n) => txt((n ? '    ' : '  ') + l));
+    b.push(...ESC.normal);
+    if (i.channel === 'delivery') txt('  (delivery)');
+  });
+  if (o.note) { rule(); b.push(...ESC.tall, ...ESC.boldOn); wrapText('NOTA: ' + o.note, RECEIPT_COLS).forEach(txt); b.push(...ESC.normal, ...ESC.boldOff); }
+  b.push(...ESC.feed(4), ...ESC.cut);
+  return new Uint8Array(b);
+}
+function printBytes(makeList, manual) {
   if (!btSupported()) {
     if (manual) toast('Este navegador no puede usar Bluetooth. En Android usa Chrome; en iPhone, la app Bluefy.', 6000);
     return Promise.resolve(false);
@@ -1740,7 +1865,27 @@ function printSale(sale, { ask: manual = false } = {}) {
     try {
       const char = await ensurePrinter(true);
       if (!char) return false;
-      for (const label of ['COPIA CLIENTE', 'COPIA NEGOCIO']) { await sendBytes(char, receiptBytes(sale, label)); await sleep(400); }
+      for (const bytes of makeList()) { await sendBytes(char, bytes); await sleep(400); }
+      return true;
+    } catch (err) {
+      if (err?.name !== 'NotFoundError') toast('No se pudo imprimir' + (err?.message ? ': ' + err.message : '') + '.', 6000);
+      return false;
+    }
+  });
+  printer.queue = job.catch(() => {});
+  return job;
+}
+const printKitchen = (o, { modified = false, manual = false } = {}) => printBytes(() => [kitchenBytes(o, modified)], manual);
+function printSale(sale, { ask: manual = false, copies = ['COPIA NEGOCIO'] } = {}) {
+  if (!btSupported()) {
+    if (manual) toast('Este navegador no puede usar Bluetooth. En Android usa Chrome; en iPhone, la app Bluefy.', 6000);
+    return Promise.resolve(false);
+  }
+  const job = printer.queue.then(async () => {
+    try {
+      const char = await ensurePrinter(true);
+      if (!char) return false;
+      for (const label of copies) { await sendBytes(char, receiptBytes(sale, label)); await sleep(400); }
       return true;
     } catch (err) {
       if (err?.name !== 'NotFoundError') toast('No se pudo imprimir' + (err?.message ? ': ' + err.message : '') + '. La venta sí se guardó.', 6000);
@@ -1777,9 +1922,91 @@ $('#printerForget').addEventListener('click', () => {
 });
 $('#printAuto').addEventListener('change', e => { printer.auto = e.target.checked; ls.set('printAuto', printer.auto); });
 
+/* ================= pedidos =================
+   An order taken now and charged at the end. While open it lives in orders/{id} (status "open"), synced to every
+   phone, and counts nowhere: sales, cash and inventory only move when it's charged (it then becomes a normal sale). */
+const orderName = o => o.label || (o.note ? o.note.split(/[,.;]/)[0].trim().slice(0, 30) : '') || 'pedido de las ' + fmtTime(o.createdAt);
+const orderItemsFromCart = () => cartItems().map(({ p, v, channel, qty, price, note }) =>
+  ({ productId: p.id, name: p.name, variantId: v ? v.id : null, variant: v ? v.name : null, channel, unitPrice: price, qty, note }));
+function leaveOrder() { orderOpen = null; cart.clear(); $('#saleNote').value = ''; renderCart(); }
+// Charged or cancelled on another phone while it was open here.
+function checkOpenOrder() {
+  if (!orderOpen || !serverReady.orders || openOrders.some(o => o.id === orderOpen.id)) return;
+  const name = orderName(orderOpen);
+  leaveOrder();
+  toast(`El pedido de ${name} se cerró en otro teléfono.`, 5000);
+}
+$('#saveOrder').addEventListener('click', async () => {
+  const items = orderItemsFromCart();
+  if (!items.length) return toast('Agrega al menos un producto al pedido.');
+  const note = $('#saleNote').value.trim() || null, now = nowIso();
+  if (orderOpen) {
+    const o = { ...orderOpen, items, note, updatedAt: now, updatedBy: byMe() };
+    track(ff.updateDoc(dref('orders', o.id), { items, note, updatedAt: now, updatedBy: byMe() }), 'guardar el pedido');
+    leaveOrder(); closeCart();
+    toast('Pedido actualizado. Para reimprimir: Pedidos abiertos → Imprimir comanda.', 4000);
+    return;
+  }
+  // No questions asked: a name or table, if wanted, goes in the note.
+  const o = { id: uid(), status: 'open', label: null, items, note, createdAt: now, day: localDay(), createdBy: byMe() };
+  track(ff.setDoc(dref('orders', o.id), o), 'guardar el pedido');
+  openOrders = [...openOrders.filter(x => x.id !== o.id), o]; // show it right away; the listener confirms it
+  cart.clear(); $('#saleNote').value = ''; renderCart(); closeCart(); renderOrders();
+  toast('Pedido guardado.');
+  if (btSupported() && printer.name) printKitchen(o);
+});
+async function openOrder(o) {
+  if (editing) return toast('Termina o cancela la edición de la venta primero.');
+  if (!orderOpen && cart.size && !(await ask({ title: 'Hay una venta en curso', text: 'Si abres el pedido, la venta actual se borra. ¿Continuar?', ok: 'Continuar' }))) return;
+  cart.clear();
+  let missing = 0;
+  o.items.forEach(i => { if (products.some(p => p.id === i.productId)) { const k = itemKey(i); cart.set(k, (cart.get(k) || 0) + i.qty); } else missing++; });
+  orderOpen = o;
+  $('#saleNote').value = o.note || '';
+  $('#ordersDialog').close();
+  showTab('sell'); renderCart(); openCart();
+  if (missing) toast(`${missing} producto${missing === 1 ? ' ya no existe' : 's ya no existen'} en el menú.`, 5000);
+}
+function renderOrders() {
+  const list = [...openOrders].sort((a, b) => a.createdAt.localeCompare(b.createdAt)), n = list.length;
+  $('#ordersBar').classList.toggle('hidden', !n);
+  $('#ordersBar').innerHTML = `Pedidos abiertos: <span class="n">${n}</span> ›`;
+  const today = localDay();
+  $('#ordersList').innerHTML = n ? list.map(o => {
+    const total = o.items.reduce((t, i) => t + i.unitPrice * i.qty, 0);
+    const when = o.day === today ? fmtTime(o.createdAt) : fmtDateTime(o.createdAt);
+    return `<li style="display:block"><div class="sale-head"><span><strong>${when}</strong>${o.label ? ' · ' + esc(o.label) : ''}${o.createdBy?.name ? ' · ' + esc(o.createdBy.name) : ''}</span><strong>${money(total)}</strong></div>
+      <ul class="order-items">${o.items.map(i => `<li>${i.qty}× ${esc(i.name)}${i.variant ? ` <span class="meta">· ${esc(i.variant)}</span>` : ''}${i.channel === 'delivery' ? ' <span class="chan">Delivery</span>' : ''}${i.note ? `<span class="it-note">→ ${esc(i.note)}</span>` : ''}</li>`).join('')}</ul>
+      ${o.note ? `<div class="sale-note"><strong>Nota:</strong> ${esc(o.note)}</div>` : ''}
+      ${o.updatedBy ? `<div class="meta">Modificado ${fmtTime(o.updatedAt)} · ${esc(o.updatedBy.name || '')}</div>` : ''}
+      <div class="row sale-actions">
+        <button class="primary" data-oopen="${o.id}">Abrir / cobrar</button>
+        ${btSupported() && printer.name ? `<button class="secondary" data-oprint="${o.id}">Imprimir comanda</button>` : ''}
+        <button class="danger" data-ocancel="${o.id}">Cancelar</button>
+      </div></li>`;
+  }).join('') : '<li class="empty">No hay pedidos abiertos.</li>';
+}
+$('#ordersBar').addEventListener('click', () => { renderOrders(); $('#ordersDialog').showModal(); });
+$('#ordersClose').addEventListener('click', () => $('#ordersDialog').close());
+$('#ordersList').addEventListener('click', async e => {
+  const op = e.target.closest('[data-oopen]'), pr = e.target.closest('[data-oprint]'), ca = e.target.closest('[data-ocancel]');
+  const o = openOrders.find(x => x.id === (op || pr || ca)?.dataset[op ? 'oopen' : pr ? 'oprint' : 'ocancel']);
+  if (!o) return;
+  if (op) return openOrder(o);
+  if (pr) return printKitchen(o, { modified: !!o.updatedAt, manual: true });
+  if (ca) {
+    if (!(await ask({ title: `¿Cancelar el pedido de ${orderName(o)}?`, text: 'Se quita de la lista. No se registra ninguna venta.', ok: 'Cancelar pedido' }))) return;
+    track(ff.updateDoc(dref('orders', o.id), { status: 'cancelled', cancelledAt: nowIso(), cancelledBy: byMe() }), 'cancelar el pedido');
+    openOrders = openOrders.filter(x => x.id !== o.id);
+    if (orderOpen?.id === o.id) leaveOrder();
+    renderOrders();
+    toast('Pedido cancelado.');
+  }
+});
+
 /* ================= ventas ================= */
 // Each edit keeps the version it replaced, so the full chain is: original → change 1 → change 2 … → current.
-const itemLabel = i => `${i.name}${i.variant ? ' · ' + i.variant : ''}${i.channel === 'delivery' ? ' (delivery)' : ''}`;
+const itemLabel = i => `${i.name}${i.variant ? ' · ' + i.variant : ''}${i.channel === 'delivery' ? ' (delivery)' : ''}${i.note ? ' → ' + i.note : ''}`;
 function diffItems(before, after) {
   const qty = list => { const m = new Map(); list.forEach(i => m.set(itemLabel(i), (m.get(itemLabel(i)) || 0) + i.qty)); return m; };
   const a = qty(before), b = qty(after), out = [];
@@ -1792,7 +2019,7 @@ function diffItems(before, after) {
 function saleHistoryItems(s) {
   const edits = s.edits || [];
   const when = iso => (localDay(new Date(iso)) === s.day ? fmtTime(iso) : fmtDateTime(iso));
-  const versions = [...edits.map(e => ({ items: e.items, total: e.total, paymentMethod: e.paymentMethod })), s];
+  const versions = [...edits.map(e => ({ items: e.items, total: e.total, paymentMethod: e.paymentMethod, note: e.note || null, hasNote: 'note' in e })), { ...s, note: s.note || null, hasNote: true }];
   const orig = versions[0];
   const first = `<li><strong>Venta original</strong> · ${fmtDateTime(s.createdAt)} · ${esc(s.createdBy?.name || '?')}<br>
     <span class="chg">${money(orig.total)} · ${esc(orig.paymentMethod)} · ${esc((orig.items || []).map(i => `${i.qty}× ${itemLabel(i)}`).join(', '))}</span></li>`;
@@ -1800,6 +2027,8 @@ function saleHistoryItems(s) {
     const before = versions[i], after = versions[i + 1];
     const changes = diffItems(before.items || [], after.items || []);
     if (before.paymentMethod !== after.paymentMethod) changes.push(`Pago: ${before.paymentMethod} → ${after.paymentMethod}`);
+    const q = n => n ? `"${n}"` : '(sin nota)';
+    if (before.hasNote && before.note !== after.note) changes.push(`Nota: ${q(before.note)} → ${q(after.note)}`);
     const totalTxt = before.total !== after.total ? `${money(before.total)} → ${money(after.total)}` : `Mismo total (${money(after.total)})`;
     return `<li><strong>Cambio ${i + 1}</strong> · ${when(e.at)} · ${esc(e.by?.name || '?')}<br>
       <span class="chg">${totalTxt}${changes.length ? '<br>' + changes.map(esc).join('<br>') : ''}</span></li>`;
@@ -1837,10 +2066,11 @@ async function renderSales() {
     const pills = (s.voided ? `<span class="pill agotado">Anulada${s.voidedBy?.name ? ' · ' + esc(s.voidedBy.name) : ''}</span>` : '')
       + (s.editedBy ? ` <button type="button" class="pill bajo pill-btn" data-history="${s.id}">Editada${(s.edits || []).length > 1 ? ` ${s.edits.length} veces` : ''}</button>` : '');
     const rows = s.items.map(i => `<tr><td class="q">${i.qty}×</td>
-        <td>${esc(i.name)}${i.variant ? ` <span class="meta">· ${esc(i.variant)}</span>` : ''}${i.channel === 'delivery' ? ' <span class="chan">Delivery</span>' : ''}</td>
+        <td>${esc(i.name)}${i.variant ? ` <span class="meta">· ${esc(i.variant)}</span>` : ''}${i.channel === 'delivery' ? ' <span class="chan">Delivery</span>' : ''}${i.note ? `<span class="it-note">→ ${esc(i.note)}</span>` : ''}</td>
         <td class="money">${money(i.unitPrice * i.qty)}</td></tr>`).join('');
     return `<li class="sale ${s.voided ? 'voided' : ''}">
-      <div class="sale-head"><span><strong>${time}</strong>${s.createdBy?.name ? ' · ' + esc(s.createdBy.name) : ''} · ${esc(s.paymentMethod)}</span><span>${pills}</span></div>
+      <div class="sale-head"><span><strong>${time}</strong>${s.orderLabel ? ' · Pedido ' + esc(s.orderLabel) : ''}${s.createdBy?.name ? ' · ' + esc(s.createdBy.name) : ''} · ${esc(s.paymentMethod)}</span><span>${pills}</span></div>
+      ${s.note ? `<div class="sale-note"><strong>Nota:</strong> ${esc(s.note)}</div>` : ''}
       <div class="table-wrap"><table class="sale-items">${rows}</table></div>
       <div class="sale-total"><span>Total</span><strong class="amt">${money(s.total)}</strong></div>
       <div class="row sale-actions">
@@ -1855,7 +2085,17 @@ $('#salesList').addEventListener('click', async e => {
   const hi = e.target.closest('[data-history]');
   if (hi) { const s = salesShown.get(hi.dataset.history); if (s) openSaleHistory(s); return; }
   const pr = e.target.closest('[data-print]');
-  if (pr) { const s = salesShown.get(pr.dataset.print); if (s) printSale(s, { ask: true }); return; }
+  if (pr) {
+    const s = salesShown.get(pr.dataset.print); if (!s) return;
+    $('#printDialogText').textContent = `Venta de las ${fmtTime(s.createdAt)} · ${money(s.total)}`;
+    $('#printDialog').showModal();
+    $('#printDialog').onclick = ev => {
+      const b = ev.target.closest('[data-copy]'); if (!b) return;
+      $('#printDialog').close();
+      if (b.dataset.copy) printSale(s, { ask: true, copies: [b.dataset.copy] });
+    };
+    return;
+  }
   const ed = e.target.closest('[data-edit-sale]');
   if (ed) { const s = salesShown.get(ed.dataset.editSale); if (s) startEdit(s); return; }
   const b = e.target.closest('[data-void]');
@@ -2778,10 +3018,10 @@ async function buildExport() {
   const slug = settings.shopName.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'negocio';
   const json = JSON.stringify({ app: APP_ID, format: 4, exportedAt: nowIso(), settings, products: p, inventory: inv, preparations: preps, movements: mov, sales: s, expenses: exp, closures: clo });
   const hm = iso => shopHM(new Date(iso));
-  const sales = [['venta_id', 'fecha', 'hora', 'producto', 'variante', 'canal', 'cantidad', 'precio_unitario', 'importe', 'total_venta', 'forma_pago', 'anulada', 'vendio']];
+  const sales = [['venta_id', 'fecha', 'hora', 'producto', 'variante', 'canal', 'cantidad', 'precio_unitario', 'importe', 'total_venta', 'forma_pago', 'anulada', 'vendio', 'nota', 'nota_producto']];
   s.forEach(sale => sale.items.forEach(i => sales.push([
     sale.id, sale.day, hm(sale.createdAt), i.name, i.variant || '', CHANNEL_LABEL[i.channel || 'tienda'], i.qty, (i.unitPrice / 100).toFixed(2), (i.unitPrice * i.qty / 100).toFixed(2),
-    (sale.total / 100).toFixed(2), sale.paymentMethod, sale.voided ? 'si' : 'no', sale.createdBy?.name || ''
+    (sale.total / 100).toFixed(2), sale.paymentMethod, sale.voided ? 'si' : 'no', sale.createdBy?.name || '', sale.note || '', i.note || ''
   ])));
   const invRows = [['insumo', 'unidad', 'existencia', 'avisar_en', 'estado']];
   inv.sort(byName).forEach(i => invRows.push([i.name, i.unit, i.stock, i.lowAt ?? '', STATUS_LABEL[itemStatus(i)]]));

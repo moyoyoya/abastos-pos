@@ -6,7 +6,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function superUid() { return 'PEGA_AQUI_TU_UID_DE_QA'; }
+    function superUid() { return '0O4fjAbmK3Y0p91J28YdJAUlDsz2'; }
     function isSuper() { return signedIn() && request.auth.uid == superUid(); }
     function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function hasRole(roles) {
@@ -84,6 +84,11 @@ service cloud.firestore {
       allow update: if isAdmin()
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdAt', 'day', 'id']);
       allow delete: if isSuper();
+    }
+    // Pedidos abiertos: cualquiera los toma, cambia, cobra o cancela; borrarlos solo administradores.
+    match /orders/{id} {
+      allow read, create, update: if isMember();
+      allow delete: if isAdmin();
     }
     match /dailyStats/{day} {
       allow read, create, update: if isMember();
