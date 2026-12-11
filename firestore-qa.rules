@@ -1,0 +1,103 @@
+rules_version = '2';
+// Abastos Brew · reglas de Firestore · QA (pruebas). Idénticas a producción salvo el UID del super usuario.
+// Pegar en Firebase Console (proyecto de QA) → Firestore Database → Reglas → Publicar.
+// Roles: super (tu cuenta, por UID) · admin · regular (cajero). Los roles viven en users/{uid}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function superUid() { return 'PEGA_AQUI_TU_UID_DE_QA'; }
+    function isSuper() { return signedIn() && request.auth.uid == superUid(); }
+    function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasRole(roles) {
+      return signedIn() && exists(profilePath())
+        && get(profilePath()).data.active == true
+        && get(profilePath()).data.role in roles;
+    }
+    function isMember() { return isSuper() || hasRole(['admin', 'regular']); }
+    function isAdmin() { return isSuper() || hasRole(['admin']); }
+    // The super user's own username/email can never be pointed at another account by an admin.
+    function superPath() { return /databases/$(database)/documents/users/$(superUid()); }
+    function notSuperKey(key) {
+      return !exists(superPath())
+        || (key != get(superPath()).data.get('email', '') && key != get(superPath()).data.get('username', ''));
+    }
+    function onlyChanges(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+
+    // Usuarios: cada quien puede leer su propio perfil. Administradores crean y manejan cajeros y administradores;
+    // la cuenta del super usuario y el rol "super" solo los toca el super usuario.
+    match /users/{uid} {
+      allow read: if isMember() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if isSuper()
+        || (isAdmin() && uid != superUid() && request.resource.data.role in ['admin', 'regular']);
+      allow delete: if isSuper();
+    }
+
+    // Usuario (o correo) → cuenta con la que se entra. Se puede consultar uno por nombre antes de iniciar sesión
+    // (no revela nada sin la contraseña). Administradores lo mantienen para los demás; nunca para el super usuario.
+    match /logins/{username} {
+      allow get: if true;
+      allow create: if isSuper() || (isAdmin() && request.resource.data.uid != superUid() && notSuperKey(username));
+      allow update: if isSuper() || (isAdmin() && resource.data.uid != superUid() && request.resource.data.uid != superUid());
+      allow delete: if isSuper() || (isAdmin() && resource.data.uid != superUid());
+      allow list: if isSuper();
+    }
+
+    // Cada teléfono escribe aquí con la hora del servidor para corregir su reloj.
+    match /clock/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Ajustes y productos: todos los ven; solo administradores los cambian. (settings/menuBase es el menú base.)
+    match /settings/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+    match /products/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    // Inventario: cajeros mueven la existencia, registran precios de compra y pueden dar de alta un insumo al comprar.
+    match /inventory/{id} {
+      allow read, create: if isMember();
+      allow delete: if isAdmin();
+      allow update: if isAdmin() || (isMember() && onlyChanges(['stock', 'purchases']));
+    }
+    // Preparaciones (carne cocida, salsas…): todos las ven para el costo; solo administradores las cambian.
+    match /preparations/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+    match /movements/{id} {
+      allow read: if isMember();
+      allow create: if isAdmin() || (isMember() && request.resource.data.type in ['venta', 'entrada']);
+      allow update, delete: if isSuper();
+    }
+
+    // Ventas: cualquiera vende a su nombre; solo administradores anulan o corrigen (sin cambiar quién la hizo
+    // ni cuándo; cada corrección queda en el historial "edits"). Nadie las borra salvo el super usuario.
+    match /sales/{id} {
+      allow read: if isMember();
+      allow create: if isAdmin()
+        || (isMember() && request.resource.data.createdBy.uid == request.auth.uid && request.resource.data.voided == false);
+      allow update: if isAdmin()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdAt', 'day', 'id']);
+      allow delete: if isSuper();
+    }
+    match /dailyStats/{day} {
+      allow read, create, update: if isMember();
+      allow delete: if isSuper();
+    }
+
+    // Gastos y cierres: todos registran; solo administradores borran. (Las compras de insumos son gastos.)
+    match /expenses/{id} {
+      allow read, create: if isMember();
+      allow update, delete: if isAdmin();
+    }
+    match /closures/{day} {
+      allow read, create, update: if isMember();
+      allow delete: if isAdmin();
+    }
+  }
+}

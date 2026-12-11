@@ -20,6 +20,7 @@
   --body:"Source Serif 4","Noto Serif",Georgia,serif;
 }
 *{box-sizing:border-box}
+.qa-band{background:#b5462e;color:#fff;text-align:center;font-family:var(--display);font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px}
 body{margin:0;font-family:var(--body);background:var(--bg);color:var(--ink);font-size:17px}
 h1,h2,h3,label,.tabs,.stat,.total-row,.pill,.stock-big,.price,.price-txt,.change{font-family:var(--display)}
 button{font:inherit;font-family:var(--display);border:0;border-radius:6px;padding:12px 16px;cursor:pointer;min-height:48px;text-transform:uppercase;letter-spacing:.05em}
@@ -218,12 +219,28 @@ body:not(.can-super) .need-super{display:none!important}
 .pill-btn{border:0;cursor:pointer;min-height:0;font-family:var(--display)}
 .check{display:flex;align-items:center;gap:10px;text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink)}
 .check input{width:24px;min-height:24px;height:24px;margin:0;flex:none}
+.cost-row{cursor:pointer}
+.cost-row .item-main{min-width:0;flex:1}
+.cost-nums{display:flex;flex-wrap:wrap;gap:4px 14px;font-family:var(--display);font-size:15px;margin-top:4px}
+.cost-nums .m{font-weight:600}
+.pill.falta{background:var(--accent-soft);color:var(--muted)}
+.buy-row{display:grid;grid-template-columns:1fr 84px 96px 40px;gap:6px;margin-bottom:6px;align-items:center}
+@media(max-width:420px){.buy-row{grid-template-columns:1fr 70px 84px 36px}}
+.buy-cols{display:grid;grid-template-columns:1fr 84px 96px 40px;gap:6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+@media(max-width:420px){.buy-cols{grid-template-columns:1fr 70px 84px 36px}}
+.buy-total{display:flex;justify-content:space-between;font-family:var(--display);font-size:18px;border-top:1px solid var(--rule);padding-top:6px;margin:8px 0}
+.exp-items{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
+.breakdown{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}
+.breakdown td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.breakdown td.money{text-align:right;white-space:nowrap}
+.breakdown .sub td{color:var(--muted);font-size:13px;border-bottom:0;padding-top:0}
 .more-opts{margin:8px 0}
 .more-opts summary{cursor:pointer;color:var(--accent);font-family:var(--display);text-transform:uppercase;letter-spacing:.05em;font-size:14px;min-height:40px;display:flex;align-items:center}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:12px 18px;border-radius:8px;max-width:90vw;z-index:10}
 </style>
 </head>
 <body>
+<div id="qaBand" class="qa-band hidden">QA · Pruebas · aquí nada es real</div>
 <header class="top">
   <img src="logo.png" alt="">
   <div class="brand"><h1 id="shopName">Abastos Brew</h1><div class="sub">Punto de venta</div>
@@ -272,6 +289,7 @@ body:not(.can-super) .need-super{display:none!important}
   <button data-tab="sales">Ventas</button>
   <button data-tab="products" class="more-item">Productos</button>
   <button data-tab="inventory" class="more-item">Inventario</button>
+  <button data-tab="costs" class="more-item">Costos</button>
   <button data-tab="expenses">Gastos</button>
   <button data-tab="close">Cierre</button>
   <button data-tab="backup" class="more-item">Respaldo</button>
@@ -280,6 +298,7 @@ body:not(.can-super) .need-super{display:none!important}
 <div id="moreMenu" class="more-menu hidden">
   <button data-tab="products">Productos</button>
   <button data-tab="inventory">Inventario</button>
+  <button data-tab="costs">Costos</button>
   <button data-tab="backup">Respaldo y ajustes</button>
 </div>
 <main>
@@ -342,11 +361,11 @@ body:not(.can-super) .need-super{display:none!important}
       <label>Precio en apps de delivery (opcional)<input id="productDeliveryPrice" inputmode="decimal" placeholder="Vacío = solo se vende en tienda"></label>
       <label>Categoría (opcional)<input id="productCategory" list="categoryList" placeholder="Ej.: Clásicos"></label>
       <datalist id="categoryList"></datalist>
-      <div class="hint" style="margin:14px 0 6px">Insumos que se descuentan al vender <strong>una</strong> unidad de este producto:</div>
+      <div class="hint" style="margin:14px 0 6px">Receta de <strong>una</strong> unidad de este producto. Los insumos se descuentan del inventario al vender; las preparaciones (salsa, carne cocida…) solo cuentan para el costo.</div>
       <div id="recipeRows"></div>
-      <button type="button" id="addRecipeRow" class="secondary">+ Agregar insumo</button>
+      <button type="button" id="addRecipeRow" class="secondary">+ Agregar a la receta</button>
       <p id="recipeHint" class="hint"></p>
-      <div class="hint" style="margin:18px 0 6px"><strong>Variantes o sabores</strong> (opcional). Si agregas variantes, al vender se pedirá elegir una, así que incluye también la opción básica (ej. Regular). Cada variante puede costar más y usar un insumo extra.</div>
+      <div class="hint" style="margin:18px 0 6px"><strong>Variantes o sabores</strong> (opcional). Si agregas variantes, al vender se pedirá elegir una, así que incluye también la opción básica (ej. Regular). Cada variante puede costar más y usar un insumo o preparación extra (ej. Rojos usa Salsa roja).</div>
       <div id="variantRows"></div>
       <button type="button" id="addVariantRow" class="secondary">+ Agregar variante</button>
       <div class="row" style="margin-top:10px">
@@ -380,12 +399,78 @@ body:not(.can-super) .need-super{display:none!important}
     </div>
   </section>
 
+  <!-- COSTOS -->
+  <section id="tab-costs" class="tab hidden">
+    <div class="card">
+      <h2>Costo de los platillos</h2>
+      <p class="hint">Cuánto cuesta hacer cada producto con los precios a los que se compraron sus insumos, y cuánto queda de margen.</p>
+      <div class="hint">Calcular con</div>
+      <div class="seg" id="costModeBtns">
+        <button type="button" data-mode="last">Última compra</button>
+        <button type="button" data-mode="avg">Promedio de compras</button>
+      </div>
+      <div class="row">
+        <label id="costNLabel">Últimas compras a promediar
+          <select id="costN"><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select>
+        </label>
+        <label>Margen objetivo (%)<input id="marginTarget" class="admin-input" type="number" min="1" max="99" inputmode="numeric"></label>
+      </div>
+    </div>
+    <div id="costSummary" class="summary"></div>
+    <ul id="dishCostList" class="list"></ul>
+
+    <div class="card">
+      <h2>Preparaciones</h2>
+      <p class="hint">Lo que se cocina antes de vender: carne cocida, salsas, totopos… Una preparación usa insumos (o lo que rinde otra preparación) y rinde una cantidad. Ej.: 1 kg de carne cruda rinde 800 g de carne cocida. Pésalo una vez y actualízalo si cambia. Por ahora solo sirve para el costo, no mueve inventario.</p>
+      <ul id="prepList" class="list"></ul>
+    </div>
+    <form id="prepForm" class="card need-admin">
+      <h2 id="prepFormTitle">Nueva preparación</h2>
+      <input type="hidden" id="prepId">
+      <label>Nombre<input id="prepName" required placeholder="Ej.: Carne cocida"></label>
+      <div class="row">
+        <label>Rinde<input id="prepYield" inputmode="decimal" required placeholder="Ej.: 800"></label>
+        <label>Unidad<input id="prepUnit" list="unitList" value="g"></label>
+      </div>
+      <div class="hint" style="margin:10px 0 6px">Qué lleva una tanda (en la unidad de cada insumo):</div>
+      <div id="prepRows"></div>
+      <button type="button" class="secondary" id="prepAddRow">+ Agregar ingrediente</button>
+      <div class="row" style="margin-top:10px">
+        <button type="submit" class="primary" id="prepSave">Agregar preparación</button>
+        <button type="button" class="secondary hidden" id="prepCancel">Cancelar</button>
+      </div>
+    </form>
+
+    <div class="card">
+      <h2>Costo de los insumos</h2>
+      <p class="hint">Sale de las compras registradas en Gastos → Compra de insumos. Si un insumo aún no tiene compras, un administrador puede fijarle un costo para empezar.</p>
+      <ul id="itemCostList" class="list"></ul>
+    </div>
+  </section>
+
   <!-- GASTOS -->
   <section id="tab-expenses" class="tab hidden">
     <div class="row"><label>Día <input id="expDate" type="date"></label></div>
     <div id="expSummary" class="summary"></div>
+    <form id="buyForm" class="card">
+      <h2>Compra de insumos</h2>
+      <p class="hint">Anota cada cosa que compraste con lo que pagaste. Se guarda como un solo gasto y actualiza el costo de cada insumo (pestaña Costos).</p>
+      <label>Dónde se compró (opcional)<input id="buyPlace" placeholder="Ej.: Mercado de Abastos"></label>
+      <div class="buy-cols"><span>Insumo</span><span>Cantidad</span><span>Pagado</span><span></span></div>
+      <div id="buyRows"></div>
+      <button type="button" class="secondary" id="buyAddRow">+ Agregar renglón</button>
+      <div class="buy-total"><span>Total</span><strong id="buyTotal">$0.00</strong></div>
+      <label>Pagado con
+        <select id="buyPaidFrom">
+          <option value="caja">Efectivo de la caja</option>
+          <option value="otro">Otro (tarjeta, transferencia, dinero aparte)</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="buyToStock" checked> Sumar las cantidades al inventario</label>
+      <button type="submit" class="primary">Guardar compra</button>
+    </form>
     <form id="expForm" class="card">
-      <h2>Nuevo gasto</h2>
+      <h2>Otro gasto</h2>
       <label>Concepto<input id="expConcept" required placeholder="Ej.: Leche 12 litros"></label>
       <label>Categoría<input id="expCategory" list="expCategoryList" placeholder="Ej.: Insumos"></label>
       <datalist id="expCategoryList"></datalist>
@@ -418,7 +503,7 @@ body:not(.can-super) .need-super{display:none!important}
         </table>
         <label>Efectivo contado<input id="closeCounted" inputmode="decimal" placeholder="Cuenta billetes y monedas"></label>
         <div id="closeDiff" class="diff"></div>
-        <label>Retiro (lo que se saca para depositar o guardar)<input id="closeWithdrawn" inputmode="decimal" placeholder="0"></label>
+        <label>Retiro (vacío = se retira todo el efectivo)<input id="closeWithdrawn" inputmode="decimal" placeholder="Todo"></label>
         <div class="change">Queda en caja para mañana: <strong id="closeLeft">—</strong></div>
         <label>Notas (opcional)<input id="closeNotes"></label>
         <button type="button" class="primary" id="closeSave">Cerrar día</button>
@@ -556,6 +641,13 @@ body:not(.can-super) .need-super{display:none!important}
   </div>
 </dialog>
 
+<dialog id="costDialog">
+  <h2 id="costDialogTitle"></h2>
+  <p id="costDialogIntro" class="hint"></p>
+  <table class="breakdown" id="costDialogTable"></table>
+  <p id="costDialogNote" class="hint"></p>
+  <div class="dialog-actions"><button type="button" class="primary" id="costDialogClose">Cerrar</button></div>
+</dialog>
 <dialog id="historyDialog">
   <h2>Cambios de la venta</h2>
   <p id="historyIntro" class="hint"></p>
@@ -567,23 +659,40 @@ body:not(.can-super) .need-super{display:none!important}
 'use strict';
 /* ================= configuración ================= */
 const APP_ID = 'simple-pos';
-const FIREBASE_CONFIG = {
-  apiKey: 'AIzaSyA6ATrekJLCJSKuxPuk3wXL2ZYstzx3MqY',
-  authDomain: 'abastosbrew-gdl.firebaseapp.com',
-  projectId: 'abastosbrew-gdl',
-  storageBucket: 'abastosbrew-gdl.firebasestorage.app',
-  messagingSenderId: '181841401567',
-  appId: '1:181841401567:web:9ca17462687ff582afbb6a'
+/* ----- environments -----
+   The same files run in production (moyoyoya.github.io/abastos-pos/) and in QA (moyoyoya.github.io/abastos-pos-qa/).
+   The address decides which Firebase project is used, so test sales never touch the real ones. */
+const ENVS = {
+  prod: {
+    config: {
+      apiKey: 'AIzaSyA6ATrekJLCJSKuxPuk3wXL2ZYstzx3MqY',
+      authDomain: 'abastosbrew-gdl.firebaseapp.com',
+      projectId: 'abastosbrew-gdl',
+      storageBucket: 'abastosbrew-gdl.firebasestorage.app',
+      messagingSenderId: '181841401567',
+      appId: '1:181841401567:web:9ca17462687ff582afbb6a'
+    },
+    superUid: 'pNHsoXTZelQyNl785pceyifj30b2'
+  },
+  qa: {
+    config: null, // QA_CONFIG: the firebaseConfig of the QA project goes here
+    superUid: ''  // QA_SUPER_UID: your User UID in the QA project
+  }
 };
+const ENV = /-qa(\/|$)/.test(location.pathname) || new URLSearchParams(location.search).has('qa') ? 'qa' : 'prod';
+const IS_QA = ENV === 'qa';
+const FIREBASE_CONFIG = ENVS[ENV].config;
 // The super user is fixed by account UID, here and in firestore.rules. Everyone else gets a role in users/{uid}.
-const SUPER_UID = 'pNHsoXTZelQyNl785pceyifj30b2';
+const SUPER_UID = ENVS[ENV].superUid;
 // Firebase logins need an email. Username-only accounts get one under the project's own domain (no mail is ever sent there).
-const LOGIN_DOMAIN = 'abastosbrew-gdl.firebaseapp.com';
+const LOGIN_DOMAIN = FIREBASE_CONFIG ? FIREBASE_CONFIG.authDomain : 'qa.invalid';
+// Per-phone settings (printer, PIN, clock…) are kept apart too: both sites share the same domain.
+const LS_PREFIX = IS_QA ? 'abastosqa_' : 'abastos_';
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
 const normUser = s => String(s || '').trim().toLowerCase();
 const isSynthetic = email => String(email || '').endsWith('@' + LOGIN_DOMAIN);
 const FB_URL = 'https://www.gstatic.com/firebasejs/12.19.0/';
-const DEFAULT_SETTINGS = { shopName: 'Abastos Brew', currency: '$', paymentMethods: ['Efectivo', 'Tarjeta', 'Transferencia', 'App delivery'] };
+const DEFAULT_SETTINGS = { shopName: 'Abastos Brew', currency: '$', paymentMethods: ['Efectivo', 'Tarjeta', 'Transferencia', 'App delivery'], marginTarget: 65 };
 const CHANNEL_LABEL = { tienda: 'En tienda', delivery: 'Delivery' };
 const ROLE_LABEL = { super: 'Super usuario', admin: 'Administrador', regular: 'Cajero' };
 // Menu as printed (Oct 2026). "Cargar menú" creates what's missing and updates prices of what exists, matched by name.
@@ -614,13 +723,14 @@ const cart = new Map(); // "productId|channel|variantId" -> qty
 let me = null; // { uid, email, name, role }
 const live = { users: [], sales: [], expenses: [], closures: [], stats: [], movements: [] };
 let salesFrom = '', liveFrom = '', liveDay = '', productsFromServer = false;
+let preparations = [];
 let menuBase = null, menuBaseSaving = false; // settings/menuBase: the menu "Restaurar menú base" goes back to
 
 /* ================= almacenamiento local (solo preferencias de este teléfono) ================= */
 const ls = {
-  get(k, d = null) { try { const v = localStorage.getItem('abastos_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('abastos_' + k, JSON.stringify(v)); } catch {} },
-  del(k) { try { localStorage.removeItem('abastos_' + k); } catch {} }
+  get(k, d = null) { try { const v = localStorage.getItem(LS_PREFIX + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(LS_PREFIX + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(LS_PREFIX + k); } catch {} }
 };
 const reminderDays = () => ls.get('reminderDays', 14);
 
@@ -633,7 +743,7 @@ const SHOP_TZ = 'America/Mexico_City';
 // The phone's clock can be wrong. When online, the app measures the gap against Firebase's server clock
 // and uses the corrected time for everything it records; offline it keeps the last measured gap.
 let clockOffset = 0;
-try { clockOffset = Number(JSON.parse(localStorage.getItem('abastos_clockOffset'))) || 0; } catch {}
+try { clockOffset = Number(JSON.parse(localStorage.getItem(LS_PREFIX + 'clockOffset'))) || 0; } catch {}
 const nowMs = () => Date.now() + clockOffset;
 const nowDate = () => new Date(nowMs());
 const nowIso = () => nowDate().toISOString();
@@ -681,6 +791,15 @@ const sortedProducts = () => { const cats = MENU_CATS(), names = MENU_NAMES();
     || menuRank(names, a.name.toLowerCase()) - menuRank(names, b.name.toLowerCase()) || byName(a, b)); };
 const sortedInv = () => [...inventory].sort(byName);
 const invById = id => inventory.find(i => i.id === id);
+const prepById = id => preparations.find(x => x.id === id);
+const sortedPreps = () => [...preparations].sort(byName);
+// Recipe lines point at a supply ({itemId}) or a preparation ({prepId}). Select values carry a prefix: "i:<id>" / "p:<id>".
+const recipeRef = (key, qty) => key.startsWith('p:') ? { prepId: key.slice(2), qty: round3(qty) } : { itemId: key.replace(/^i:/, ''), qty: round3(qty) };
+function recipeOptions(sel = '', prefix = '', skipPrep = null) {
+  const items = sortedInv().map(i => `<option value="i:${i.id}"${sel === 'i:' + i.id ? ' selected' : ''}>${prefix}${esc(i.name)} (${esc(i.unit)})</option>`).join('');
+  const preps = sortedPreps().filter(x => x.id !== skipPrep).map(x => `<option value="p:${x.id}"${sel === 'p:' + x.id ? ' selected' : ''}>${prefix}${esc(x.name)} (${esc(x.unit)})</option>`).join('');
+  return `<optgroup label="Insumos">${items}</optgroup>${preps ? `<optgroup label="Preparaciones">${preps}</optgroup>` : ''}`;
+}
 const usesItem = (p, itemId) => [...(p.recipe || []), ...(p.variants || []).flatMap(v => v.recipe || [])].some(r => r.itemId === itemId);
 function itemStatus(i) {
   if (i.stock <= 0) return 'agotado';
@@ -857,6 +976,7 @@ function startLive() {
   const since = (name, from) => ff.query(col(name), ff.where('day', '>=', from));
   sub('products', col('products'), snap => { products = docsOf(snap); if (!snap.metadata.fromCache) productsFromServer = true; });
   sub('inventory', col('inventory'), snap => { inventory = docsOf(snap); });
+  sub('preparations', col('preparations'), snap => { preparations = docsOf(snap); });
   sub('settings', dref('settings', 'main'), snap => { settings = { ...DEFAULT_SETTINGS, ...(snap.exists() ? snap.data() : {}) }; });
   sub('menuBase', dref('settings', 'menuBase'), snap => { menuBase = snap.exists() ? snap.data() : null; });
   sub('users', col('users'), snap => { live.users = docsOf(snap); });
@@ -891,12 +1011,13 @@ function renderLive() {
   if (t === 'sales') renderSales();
   if (t === 'inventory') renderInventory();
   if (t === 'expenses') renderExpenses();
+  if (t === 'costs') renderCosts();
   if (t === 'close') { renderClose(false); renderSummary(); }
   if (t === 'backup') { renderSettings(false); renderUsers(); renderAccount(); renderBackupInfo(); renderLegacy(); renderPrinter(); }
 }
 function renderHeader() {
   $('#shopName').textContent = settings.shopName;
-  document.title = `${settings.shopName} · Punto de venta`;
+  document.title = `${IS_QA ? "QA · " : ""}${settings.shopName} · Punto de venta`;
   $('#whoami').textContent = me ? `${me.name} · ${ROLE_LABEL[me.role] || ''}` : '';
 }
 function renderSync() {
@@ -1009,7 +1130,7 @@ $('#authSignOut').addEventListener('click', () => fa.signOut(auth));
 function resetSession() {
   stopLive();
   if (profileUnsub) { profileUnsub(); profileUnsub = null; }
-  me = null; products = []; inventory = []; settings = { ...DEFAULT_SETTINGS }; productsFromServer = false; menuBase = null;
+  me = null; products = []; inventory = []; preparations = []; settings = { ...DEFAULT_SETTINGS }; productsFromServer = false; menuBase = null;
   Object.keys(live).forEach(k => { live[k] = []; });
   cart.clear(); payment = null;
   closeLock();
@@ -1228,7 +1349,7 @@ document.addEventListener('visibilitychange', () => {
 function showTab(name) {
   document.querySelectorAll('.tab').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + name));
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-  $('#moreBtn').classList.toggle('active', ['products', 'inventory', 'backup'].includes(name));
+  $('#moreBtn').classList.toggle('active', ['products', 'inventory', 'costs', 'backup'].includes(name));
   $('#moreMenu').classList.add('hidden');
   closeCart();
   if (name === 'close') renderClose(true);
@@ -1347,7 +1468,7 @@ const cartItems = () => [...cart].map(([key, qty]) => {
 const cartTotal = () => cartItems().reduce((s, i) => s + i.price * i.qty, 0);
 function cartConsumption() {
   const need = new Map();
-  cartItems().forEach(({ p, v, qty }) => [...(p.recipe || []), ...(v ? v.recipe || [] : [])]
+  cartItems().forEach(({ p, v, qty }) => [...(p.recipe || []), ...(v ? v.recipe || [] : [])].filter(r => r.itemId)
     .forEach(r => need.set(r.itemId, round3((need.get(r.itemId) || 0) + r.qty * qty))));
   return [...need].map(([itemId, qty]) => ({ itemId, name: invById(itemId)?.name || '?', qty })).filter(c => invById(c.itemId));
 }
@@ -1754,8 +1875,10 @@ $('#salesList').addEventListener('click', async e => {
 
 /* ================= productos ================= */
 function recipeText(p) {
-  const parts = (p.recipe || []).map(r => { const i = invById(r.itemId); return i ? `${fmtQty(r.qty)} ${i.unit} ${i.name}` : null; }).filter(Boolean);
+  const parts = (p.recipe || []).filter(r => r.itemId).map(r => { const i = invById(r.itemId); return i ? `${fmtQty(r.qty)} ${i.unit} ${i.name}` : null; }).filter(Boolean);
+  const preps = (p.recipe || []).filter(r => r.prepId).map(r => { const x = prepById(r.prepId); return x ? `${fmtQty(r.qty)} ${x.unit} ${x.name}` : null; }).filter(Boolean);
   let t = parts.length ? 'Descuenta: ' + parts.join(', ') : 'No descuenta inventario';
+  if (preps.length) t += ' · Lleva: ' + preps.join(', ');
   if (variantsOf(p).length) t += ' · Variantes: ' + variantsOf(p).map(v => v.name + (v.extra ? ` (+${money(v.extra)})` : '')).join(', ');
   return t;
 }
@@ -1763,14 +1886,13 @@ function addVariantRow(v = {}) {
   const div = document.createElement('div');
   div.className = 'variant-row';
   div.dataset.vid = v.id || '';
-  const r = (v.recipe || [])[0] || {};
+  const r = (v.recipe || [])[0] || {}, sel = r.itemId ? 'i:' + r.itemId : r.prepId ? 'p:' + r.prepId : '';
   div.innerHTML = `<div class="vr-top">
       <input class="vName" placeholder="Nombre, ej. Vainilla" value="${esc(v.name || '')}" aria-label="Nombre de la variante">
       <input class="vExtra" inputmode="decimal" placeholder="Precio extra" value="${v.extra ? (v.extra / 100).toFixed(2) : ''}" aria-label="Precio extra">
       <button type="button" class="icon-btn vDel" aria-label="Quitar">✕</button></div>
     <div class="vr-bottom">
-      <select class="vItem" aria-label="Insumo extra"><option value="">Sin insumo extra</option>${sortedInv().map(i =>
-        `<option value="${i.id}"${i.id === r.itemId ? ' selected' : ''}>Usa también: ${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</select>
+      <select class="vItem" aria-label="Insumo extra"><option value="">Sin insumo extra</option>${recipeOptions(sel, 'Usa también: ')}</select>
       <input class="vQty" inputmode="decimal" value="${esc(r.qty ?? 1)}" aria-label="Cantidad"></div>`;
   $('#variantRows').append(div);
 }
@@ -1786,7 +1908,7 @@ function readVariants() {
     if (!name) return { error: 'Cada variante necesita un nombre.' };
     const extra = extraRaw === '' ? 0 : parseMoney(extraRaw);
     if (isNaN(extra) || extra < 0) return { error: `Precio extra no válido en "${name}".` };
-    out.push({ id: row.dataset.vid || uid(), name, extra, recipe: itemId && qty > 0 ? [{ itemId, qty: round3(qty) }] : [] });
+    out.push({ id: row.dataset.vid || uid(), name, extra, recipe: itemId && qty > 0 ? [recipeRef(itemId, qty)] : [] });
   }
   return { variants: out };
 }
@@ -1801,17 +1923,16 @@ function renderProductList() {
   renderRecipeHint();
 }
 function renderRecipeHint() {
-  const none = inventory.length === 0;
+  const none = inventory.length === 0 && preparations.length === 0;
   $('#addRecipeRow').disabled = none;
   $('#recipeHint').textContent = none
-    ? 'Primero crea insumos (vasos, tapas, leche…) en la pestaña Inventario.'
+    ? 'Primero crea insumos (vasos, tapas, leche…) en la pestaña Inventario, o preparaciones en Costos.'
     : 'Ej.: un Latte grande descuenta 1 Vaso 16 oz y 1 Tapa. Puedes dejarlo vacío.';
 }
-function addRecipeRow(itemId = '', qty = 1) {
+function addRecipeRow(sel = '', qty = 1) {
   const div = document.createElement('div');
   div.className = 'recipe-row';
-  div.innerHTML = `<select class="rItem"><option value="">Elegir insumo…</option>${sortedInv().map(i =>
-      `<option value="${i.id}"${i.id === itemId ? ' selected' : ''}>${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</select>
+  div.innerHTML = `<select class="rItem"><option value="">Elegir…</option>${recipeOptions(sel)}</select>
     <input class="rQty" inputmode="decimal" value="${esc(qty)}" aria-label="Cantidad">
     <button type="button" class="icon-btn rDel" aria-label="Quitar">✕</button>`;
   $('#recipeRows').append(div);
@@ -1821,10 +1942,10 @@ $('#recipeRows').addEventListener('click', e => { const b = e.target.closest('.r
 function readRecipe() {
   const m = new Map();
   document.querySelectorAll('#recipeRows .recipe-row').forEach(row => {
-    const itemId = row.querySelector('.rItem').value, qty = parseNum(row.querySelector('.rQty').value);
-    if (itemId && qty > 0) m.set(itemId, round3((m.get(itemId) || 0) + qty));
+    const key = row.querySelector('.rItem').value, qty = parseNum(row.querySelector('.rQty').value);
+    if (key && qty > 0) m.set(key, round3((m.get(key) || 0) + qty));
   });
-  return [...m].map(([itemId, qty]) => ({ itemId, qty }));
+  return [...m].map(([key, qty]) => recipeRef(key, qty));
 }
 function resetProductForm() {
   $('#productForm').reset(); $('#productId').value = ''; $('#recipeRows').innerHTML = ''; $('#variantRows').innerHTML = '';
@@ -1859,7 +1980,7 @@ $('#productList').addEventListener('click', async e => {
     $('#productId').value = p.id; $('#productName').value = p.name;
     $('#productPrice').value = (p.price / 100).toFixed(2); $('#productCategory').value = p.category || '';
     $('#productDeliveryPrice').value = hasDelivery(p) ? (p.deliveryPrice / 100).toFixed(2) : '';
-    (p.recipe || []).filter(r => invById(r.itemId)).forEach(r => addRecipeRow(r.itemId, r.qty));
+    (p.recipe || []).filter(r => r.itemId ? invById(r.itemId) : prepById(r.prepId)).forEach(r => addRecipeRow(r.itemId ? 'i:' + r.itemId : 'p:' + r.prepId, r.qty));
     variantsOf(p).forEach(v => addVariantRow(v));
     $('#productFormTitle').textContent = 'Editar producto';
     $('#productSave').textContent = 'Guardar cambios';
@@ -2060,6 +2181,8 @@ $('#itemList').addEventListener('click', async e => {
     const b = ff.writeBatch(fs);
     b.delete(dref('inventory', i.id));
     users.forEach(p => b.set(dref('products', p.id), clean({ ...p, recipe: strip(p.recipe), variants: variantsOf(p).map(v => ({ ...v, recipe: strip(v.recipe) })) })));
+    preparations.filter(x => (x.ingredients || []).some(r => r.itemId === i.id))
+      .forEach(x => b.update(dref('preparations', x.id), { ingredients: strip(x.ingredients) }));
     commit(b, 'eliminar el insumo');
   }
 });
@@ -2072,6 +2195,7 @@ async function renderExpenses() {
   const day = $('#expDate').value || localDay();
   const list = (await rangeDocs('expenses', day, day)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   if (token !== expToken) return;
+  refreshBuyOptions();
   $('#expCategoryList').innerHTML = [...new Set([...DEFAULT_EXP_CATEGORIES, ...live.expenses.map(e => e.category).filter(Boolean)])].map(c => `<option value="${esc(c)}">`).join('');
   const total = list.reduce((s, e) => s + e.amount, 0), fromCash = list.filter(e => e.paidFrom === 'caja').reduce((s, e) => s + e.amount, 0);
   $('#expSummary').innerHTML =
@@ -2080,7 +2204,8 @@ async function renderExpenses() {
      <div class="stat"><div class="k">Pagados aparte</div><div class="v">${money(total - fromCash)}</div></div>`;
   $('#expList').innerHTML = list.length ? list.map(e =>
     `<li><div class="item-main"><strong>${esc(e.concept)}</strong> — <span class="price-txt">${money(e.amount)}</span>
-       <div class="meta">${e.category ? esc(e.category) + ' · ' : ''}${e.paidFrom === 'caja' ? 'Efectivo de la caja' : 'Pagado aparte'}${e.createdBy?.name ? ' · ' + esc(e.createdBy.name) : ''}</div></div>
+       <div class="meta">${e.category ? esc(e.category) + ' · ' : ''}${e.paidFrom === 'caja' ? 'Efectivo de la caja' : 'Pagado aparte'}${e.createdBy?.name ? ' · ' + esc(e.createdBy.name) : ''}</div>
+       ${(e.items || []).length ? `<ul class="exp-items">${e.items.map(x => `<li>${fmtQty(x.qty)} ${esc(x.unit)} ${esc(x.name)} · ${money(x.total)}</li>`).join('')}</ul>` : ''}</div>
      <button class="danger need-admin" data-edel="${e.id}">Eliminar</button></li>`
   ).join('') : '<li class="empty">No hay gastos este día.</li>';
 }
@@ -2102,8 +2227,304 @@ $('#expForm').addEventListener('submit', e => {
 $('#expList').addEventListener('click', async e => {
   const b = e.target.closest('[data-edel]');
   if (!b || !requireAdmin()) return;
-  if (!(await ask({ title: '¿Eliminar este gasto?', ok: 'Eliminar' }))) return;
-  track(ff.deleteDoc(dref('expenses', b.dataset.edel)), 'eliminar el gasto');
+  const id = b.dataset.edel, exp = live.expenses.find(x => x.id === id);
+  const isBuy = (exp?.items || []).length > 0;
+  if (!(await ask({ title: '¿Eliminar este gasto?', text: isBuy ? 'Sus precios también se quitan del costo de los insumos. Las cantidades que se sumaron al inventario no se tocan (corrígelas con Conteo).' : '', ok: 'Eliminar' }))) return;
+  const batch = ff.writeBatch(fs);
+  batch.delete(dref('expenses', id));
+  if (isBuy) new Set(exp.items.map(x => x.itemId)).forEach(itemId => {
+    const it = invById(itemId);
+    if (it) batch.update(dref('inventory', itemId), { purchases: (it.purchases || []).filter(pu => pu.expenseId !== id) });
+  });
+  commit(batch, 'eliminar el gasto');
+});
+
+/* ================= compras de insumos =================
+   One purchase = one expense (with its lines) + the price of each line in that supply's history (last 8 kept),
+   + optionally the quantities into stock. The cost of every dish comes from those prices. */
+const PURCHASES_KEPT = 8;
+function addBuyRow(itemId = '') {
+  const div = document.createElement('div');
+  div.className = 'buy-row';
+  div.innerHTML = `<select class="bItem" aria-label="Insumo">${buyOptions()}</select>
+    <input class="bQty" inputmode="decimal" placeholder="Cant." aria-label="Cantidad">
+    <input class="bTotal" inputmode="decimal" placeholder="$" aria-label="Pagado">
+    <button type="button" class="icon-btn bDel" aria-label="Quitar">✕</button>`;
+  $('#buyRows').append(div);
+  if (itemId) div.querySelector('.bItem').value = itemId;
+}
+const buyOptions = () => `<option value="">Elegir…</option>${sortedInv().map(i => `<option value="${i.id}">${esc(i.name)} (${esc(i.unit)})</option>`).join('')}<option value="__new">+ Nuevo insumo…</option>`;
+// Supplies can arrive (or be renamed) after the rows were drawn: rebuild the lists, keeping what's chosen.
+function refreshBuyOptions() {
+  if ($('#buyForm').contains(document.activeElement)) return;
+  const html = buyOptions();
+  document.querySelectorAll('#buyRows .bItem').forEach(sel => { const keep = sel.value; sel.innerHTML = html; sel.value = keep; });
+}
+function refreshPrepOptions() {
+  if ($('#prepForm').contains(document.activeElement)) return;
+  document.querySelectorAll('#prepRows .rItem').forEach(sel => { const keep = sel.value; sel.innerHTML = '<option value="">Elegir…</option>' + recipeOptions(keep, '', $('#prepId').value || null); sel.value = keep; });
+}
+function updateBuyTotal() {
+  let t = 0;
+  document.querySelectorAll('#buyRows .bTotal').forEach(x => { const v = parseMoney(x.value); if (!isNaN(v)) t += v; });
+  $('#buyTotal').textContent = money(t);
+}
+function resetBuyForm() { $('#buyForm').reset(); $('#buyRows').innerHTML = ''; addBuyRow(); addBuyRow(); updateBuyTotal(); }
+$('#buyAddRow').addEventListener('click', () => addBuyRow());
+$('#buyRows').addEventListener('input', updateBuyTotal);
+$('#buyRows').addEventListener('click', e => { const b = e.target.closest('.bDel'); if (b) { b.parentElement.remove(); updateBuyTotal(); } });
+$('#buyRows').addEventListener('change', async e => {
+  const sel = e.target.closest('.bItem');
+  if (!sel || sel.value !== '__new') return;
+  sel.value = '';
+  const name = (await ask({ title: 'Nuevo insumo', text: 'Nombre, ej.: Tomate, Carne de res, Tortilla', input: true, inputMode: 'text', ok: 'Siguiente' }) || '').trim();
+  if (!name) return;
+  if (inventory.some(i => i.name.toLowerCase() === name.toLowerCase())) return toast('Ese insumo ya existe; elígelo de la lista.');
+  const unit = (await ask({ title: `Unidad de "${name}"`, text: 'Cómo se compra y se mide: kg, g, l, ml o pza.', input: true, inputMode: 'text', value: 'kg', ok: 'Crear' }) || '').trim();
+  if (!unit) return;
+  const item = { id: uid(), name, unit, stock: 0, lowAt: null, createdAt: nowIso(), purchases: [] };
+  inventory.push(item); // show it right away; the live listener confirms it
+  track(ff.setDoc(dref('inventory', item.id), item), 'crear el insumo');
+  document.querySelectorAll('#buyRows .bItem').forEach(s2 => {
+    const keep = s2 === sel ? item.id : s2.value;
+    s2.innerHTML = buyOptions();
+    s2.value = keep;
+  });
+});
+$('#buyForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const lines = [];
+  for (const row of document.querySelectorAll('#buyRows .buy-row')) {
+    const itemId = row.querySelector('.bItem').value, qRaw = row.querySelector('.bQty').value.trim(), tRaw = row.querySelector('.bTotal').value.trim();
+    if (!itemId && !qRaw && !tRaw) continue;
+    const it = invById(itemId);
+    if (!it) return toast('Elige el insumo de cada renglón.');
+    const qty = parseNum(qRaw), total = parseMoney(tRaw);
+    if (!(qty > 0)) return toast(`Escribe la cantidad de ${it.name} (en ${it.unit}).`);
+    if (isNaN(total) || total <= 0) return toast(`Escribe cuánto se pagó por ${it.name}.`);
+    lines.push({ itemId, name: it.name, unit: it.unit, qty: round3(qty), total });
+  }
+  if (!lines.length) return toast('Agrega al menos un insumo con su cantidad y precio.');
+  const place = $('#buyPlace').value.trim(), now = nowIso(), amount = lines.reduce((t, l) => t + l.total, 0);
+  const exp = {
+    id: uid(), day: $('#expDate').value || localDay(), createdAt: now,
+    concept: 'Compra' + (place ? ': ' + place : '') + ' (' + lines.map(l => l.name).join(', ') + ')',
+    category: 'Insumos', amount, paidFrom: $('#buyPaidFrom').value, items: lines, createdBy: byMe()
+  };
+  const b = ff.writeBatch(fs);
+  b.set(dref('expenses', exp.id), exp);
+  const byItem = new Map();
+  lines.forEach(l => byItem.set(l.itemId, [...(byItem.get(l.itemId) || []), l]));
+  byItem.forEach((ls2, itemId) => {
+    const it = invById(itemId);
+    const added = ls2.map(l => ({ at: now, qty: l.qty, total: l.total, expenseId: exp.id, by: byMe() }));
+    b.update(dref('inventory', itemId), { purchases: [...(it.purchases || []), ...added].slice(-PURCHASES_KEPT) });
+  });
+  if ($('#buyToStock').checked) stockChanges(b, lines.map(l => ({ itemId: l.itemId, delta: l.qty })), 'entrada');
+  commit(b, 'guardar la compra');
+  const keepPaid = $('#buyPaidFrom').value;
+  resetBuyForm(); $('#buyPaidFrom').value = keepPaid;
+  toast(`Compra guardada · ${money(amount)} · ${lines.length} insumo${lines.length === 1 ? '' : 's'}`);
+});
+
+/* ================= costos ================= */
+// Money is in cents; a unit cost can have fractions of a cent (e.g. 31.25¢ per gram), so it's kept as a float.
+let costMode = ls.get('costMode', 'last'), costN = ls.get('costN', 3);
+function itemUnitCost(item) {
+  const list = (item?.purchases || []).filter(p => p.qty > 0);
+  if (!list.length) return null;
+  const use = costMode === 'avg' ? list.slice(-costN) : list.slice(-1);
+  return use.reduce((t, p) => t + p.total, 0) / use.reduce((t, p) => t + p.qty, 0);
+}
+// Cost of one recipe line: { cost (null if something has no price), missing: [names], label, unit, unitCost, prep }
+function lineCost(r, stack = []) {
+  if (r.itemId) {
+    const it = invById(r.itemId);
+    if (!it) return { cost: null, missing: ['(insumo borrado)'], label: '(insumo borrado)', unit: '' };
+    const uc = itemUnitCost(it);
+    return { cost: uc == null ? null : uc * r.qty, unitCost: uc, missing: uc == null ? [it.name] : [], label: it.name, unit: it.unit };
+  }
+  const x = prepById(r.prepId);
+  if (!x) return { cost: null, missing: ['(preparación borrada)'], label: '(preparación borrada)', unit: '' };
+  const pc = prepCost(x, stack);
+  return { cost: pc.unitCost == null ? null : pc.unitCost * r.qty, unitCost: pc.unitCost, missing: pc.missing, label: x.name, unit: x.unit, prep: true };
+}
+function prepCost(x, stack = []) {
+  if (stack.includes(x.id)) return { unitCost: null, batchCost: null, missing: [`${x.name} (se usa a sí misma)`] };
+  const lines = (x.ingredients || []).map(r => ({ r, ...lineCost(r, [...stack, x.id]) }));
+  const missing = [...new Set(lines.flatMap(l => l.missing))];
+  if (!lines.length) missing.push(`${x.name} (sin ingredientes)`);
+  const batchCost = missing.length ? null : lines.reduce((t, l) => t + l.cost, 0);
+  return { lines, missing, batchCost, unitCost: batchCost == null || !(x.yieldQty > 0) ? null : batchCost / x.yieldQty };
+}
+function dishCost(p, v) {
+  const lines = [...(p.recipe || []), ...(v ? v.recipe || [] : [])].map(r => ({ r, ...lineCost(r) }));
+  const missing = [...new Set(lines.flatMap(l => l.missing))];
+  const known = lines.reduce((t, l) => t + (l.cost || 0), 0);
+  return { lines, missing, cost: lines.length && !missing.length ? known : null, known };
+}
+const pct = x => `${Math.round(x * 100)}%`;
+const fmtUnitCost = (c, unit) => c == null ? 'sin costo' : `${c >= 100 ? money(Math.round(c)) : settings.currency + (c / 100).toLocaleString('es-MX', { maximumFractionDigits: 4 })} por ${unit}`;
+function dishRows() {
+  const rows = [];
+  sortedProducts().forEach(p => {
+    const vs = variantsOf(p);
+    (vs.length ? vs : [null]).forEach(v => {
+      const price = p.price + (v ? v.extra || 0 : 0), c = dishCost(p, v);
+      const margin = c.cost == null || !price ? null : (price - c.cost) / price;
+      const dPrice = hasDelivery(p) ? p.deliveryPrice + (v ? v.extra || 0 : 0) : null;
+      rows.push({ p, v, price, dPrice, ...c, margin, dMargin: c.cost == null || !dPrice ? null : (dPrice - c.cost) / dPrice });
+    });
+  });
+  return rows;
+}
+function renderCosts() {
+  document.querySelectorAll('#costModeBtns button').forEach(b => b.classList.toggle('on', b.dataset.mode === costMode));
+  $('#costNLabel').classList.toggle('hidden', costMode !== 'avg');
+  $('#costN').value = String(costN);
+  if (document.activeElement !== $('#marginTarget')) $('#marginTarget').value = settings.marginTarget ?? 65;
+  $('#marginTarget').disabled = !canAdmin();
+  const target = (settings.marginTarget ?? 65) / 100;
+  const rows = dishRows();
+  const done = rows.filter(r => r.margin != null), below = done.filter(r => r.margin < target);
+  const noRecipe = rows.filter(r => !r.lines.length).length;
+  $('#costSummary').innerHTML =
+    `<div class="stat"><div class="k">Con costo completo</div><div class="v">${done.length} de ${rows.length}</div></div>
+     <div class="stat"><div class="k">Bajo el objetivo</div><div class="v">${below.length}</div></div>
+     <div class="stat"><div class="k">Sin receta</div><div class="v">${noRecipe}</div></div>`;
+  const rank = r => r.margin == null ? (r.lines.length ? 1 : 2) : r.margin < target ? 0 : 3;
+  $('#dishCostList').innerHTML = rows.length ? [...rows].sort((a, b) => rank(a) - rank(b) || (a.margin ?? 0) - (b.margin ?? 0)).map(r => {
+    const name = esc(r.p.name) + (r.v ? ` <span class="meta">· ${esc(r.v.name)}</span>` : '');
+    const pill = !r.lines.length ? '<span class="pill falta">Sin receta</span>'
+      : r.margin == null ? '<span class="pill falta">Faltan costos</span>'
+      : `<span class="pill ${r.margin < 0 ? 'agotado' : r.margin < target ? 'bajo' : 'ok'}">Margen ${pct(r.margin)}</span>`;
+    const nums = r.cost != null
+      ? `<span>Costo ${money(Math.round(r.cost))}</span><span>Precio ${money(r.price)}</span><span class="m">Ganancia ${money(Math.round(r.price - r.cost))}</span>${r.dMargin != null ? `<span class="meta">Delivery ${money(r.dPrice)} · ${pct(r.dMargin)}</span>` : ''}`
+      : r.lines.length ? `<span class="meta">Falta el costo de: ${esc(r.missing.join(', '))}</span>` : `<span class="meta">Agrega su receta en Productos → Editar.</span>`;
+    return `<li class="cost-row" data-cost="${r.p.id}|${r.v ? r.v.id : ''}"><div class="item-main"><div><strong>${name}</strong> ${pill}</div><div class="cost-nums">${nums}</div></div></li>`;
+  }).join('') : '<li class="empty">Aún no hay productos.</li>';
+
+  $('#prepList').innerHTML = preparations.length ? sortedPreps().map(x => {
+    const c = prepCost(x);
+    const ing = (x.ingredients || []).map(r => { const l = lineCost(r); return `${fmtQty(r.qty)} ${esc(l.unit)} ${esc(l.label)}`; }).join(', ');
+    return `<li><div class="item-main"><strong>${esc(x.name)}</strong> — <span class="price-txt">${c.unitCost == null ? 'faltan costos' : esc(fmtUnitCost(c.unitCost, x.unit))}</span>
+        <div class="meta">Una tanda rinde ${fmtQty(x.yieldQty)} ${esc(x.unit)}${c.batchCost != null ? ` y cuesta ${money(Math.round(c.batchCost))}` : ''} · ${ing || 'sin ingredientes'}</div>
+        ${c.missing.length ? `<div class="meta">Falta el costo de: ${esc(c.missing.join(', '))}</div>` : ''}</div>
+      <div class="row need-admin"><button class="secondary" data-pedit="${x.id}">Editar</button><button class="danger" data-pdel="${x.id}">Eliminar</button></div></li>`;
+  }).join('') : '<li class="hint" style="background:none;border:0;padding:0">Todavía no hay preparaciones.</li>';
+  if (!$('#prepRows').children.length && !$('#prepForm').contains(document.activeElement)) addPrepRow();
+  refreshPrepOptions();
+
+  $('#itemCostList').innerHTML = inventory.length ? sortedInv().map(i => {
+    const uc = itemUnitCost(i), list = i.purchases || [], last = list[list.length - 1];
+    return `<li><div class="item-main"><strong>${esc(i.name)}</strong> — <span class="price-txt">${esc(fmtUnitCost(uc, i.unit))}</span>
+        <div class="meta">${last ? `Última: ${fmtQty(last.qty)} ${esc(i.unit)} por ${money(last.total)} el ${fmtDateTime(last.at)}${last.manual ? ' (fijado a mano)' : ''} · ${list.length} precio${list.length === 1 ? '' : 's'} guardado${list.length === 1 ? '' : 's'}` : 'Sin compras registradas'}</div></div>
+      <button class="secondary need-admin" data-setcost="${i.id}">Fijar costo</button></li>`;
+  }).join('') : '<li class="empty">Aún no hay insumos. Se crean en Inventario o al registrar una compra.</li>';
+}
+$('#costModeBtns').addEventListener('click', e => {
+  const b = e.target.closest('[data-mode]'); if (!b) return;
+  costMode = b.dataset.mode; ls.set('costMode', costMode); renderCosts();
+});
+$('#costN').addEventListener('change', e => { costN = parseInt(e.target.value, 10) || 3; ls.set('costN', costN); renderCosts(); });
+$('#marginTarget').addEventListener('change', e => {
+  if (!requireAdmin()) return;
+  const v = parseInt(e.target.value, 10);
+  if (!(v > 0 && v < 100)) return toast('El margen objetivo va de 1 a 99 %.');
+  settings.marginTarget = v;
+  track(ff.setDoc(dref('settings', 'main'), { marginTarget: v }, { merge: true }), 'guardar el margen objetivo');
+  renderCosts();
+});
+$('#dishCostList').addEventListener('click', e => {
+  const li = e.target.closest('[data-cost]'); if (!li) return;
+  const [pid, vid] = li.dataset.cost.split('|');
+  const p = products.find(x => x.id === pid); if (!p) return;
+  const v = vid ? variantOf(p, vid) : null, price = p.price + (v ? v.extra || 0 : 0), c = dishCost(p, v);
+  $('#costDialogTitle').textContent = p.name + (v ? ' · ' + v.name : '');
+  $('#costDialogIntro').textContent = `Precio en tienda ${money(price)}. Calculado con ${costMode === 'avg' ? `el promedio de las últimas ${costN} compras` : 'la última compra'} de cada insumo.`;
+  const row = l => `<tr><td>${fmtQty(l.r.qty)} ${esc(l.unit)} ${esc(l.label)}${l.prep ? ' <span class="meta">(preparación)</span>' : ''}</td><td class="money">${l.cost == null ? 'sin costo' : money(Math.round(l.cost))}</td></tr>`
+    + (l.unitCost != null ? `<tr class="sub"><td colspan="2">${esc(fmtUnitCost(l.unitCost, l.unit))}</td></tr>` : '');
+  $('#costDialogTable').innerHTML = c.lines.length
+    ? c.lines.map(row).join('') + (c.cost != null
+      ? `<tr><td><strong>Costo total</strong></td><td class="money"><strong>${money(Math.round(c.cost))}</strong></td></tr>
+         <tr><td><strong>Ganancia</strong></td><td class="money"><strong>${money(Math.round(price - c.cost))} (${pct((price - c.cost) / price)})</strong></td></tr>` : '')
+    : '<tr><td>Este producto todavía no tiene receta.</td></tr>';
+  $('#costDialogNote').textContent = c.missing.length ? `Para completar el costo falta el precio de: ${c.missing.join(', ')}. Regístralo en Gastos → Compra de insumos.` : '';
+  $('#costDialog').showModal();
+});
+$('#costDialogClose').addEventListener('click', () => $('#costDialog').close());
+$('#itemCostList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-setcost]'); if (!b || !requireAdmin()) return;
+  const it = invById(b.dataset.setcost); if (!it) return;
+  const raw = await ask({ title: `Costo de ${it.name}`, text: `¿Cuánto cuesta 1 ${it.unit}? Sirve para empezar; cada compra registrada lo actualiza.`, input: true, ok: 'Guardar' });
+  if (raw === null) return;
+  const c = parseMoney(raw);
+  if (isNaN(c) || c <= 0) return toast('Escribe un precio válido, ej. 180');
+  const entry = { at: nowIso(), qty: 1, total: c, manual: true, by: byMe() };
+  track(ff.updateDoc(dref('inventory', it.id), { purchases: [...(it.purchases || []), entry].slice(-PURCHASES_KEPT) }), 'guardar el costo');
+  toast('Costo guardado.');
+});
+// preparations form
+function addPrepRow(sel = '', qty = '') {
+  const div = document.createElement('div');
+  div.className = 'recipe-row';
+  div.innerHTML = `<select class="rItem"><option value="">Elegir…</option>${recipeOptions(sel, '', $('#prepId').value || null)}</select>
+    <input class="rQty" inputmode="decimal" value="${esc(qty)}" placeholder="Cant." aria-label="Cantidad">
+    <button type="button" class="icon-btn rDel" aria-label="Quitar">✕</button>`;
+  $('#prepRows').append(div);
+}
+$('#prepAddRow').addEventListener('click', () => addPrepRow());
+$('#prepRows').addEventListener('click', e => { const b = e.target.closest('.rDel'); if (b) b.parentElement.remove(); });
+function resetPrepForm() {
+  $('#prepForm').reset(); $('#prepId').value = ''; $('#prepUnit').value = 'g'; $('#prepRows').innerHTML = ''; addPrepRow();
+  $('#prepFormTitle').textContent = 'Nueva preparación'; $('#prepSave').textContent = 'Agregar preparación';
+  $('#prepCancel').classList.add('hidden');
+}
+$('#prepCancel').addEventListener('click', resetPrepForm);
+$('#prepForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!requireAdmin()) return;
+  const name = $('#prepName').value.trim(), unit = $('#prepUnit').value.trim() || 'g', yieldQty = parseNum($('#prepYield').value);
+  if (!name) return toast('Escribe un nombre.');
+  if (!(yieldQty > 0)) return toast('Escribe cuánto rinde una tanda, ej. 800');
+  const m = new Map();
+  document.querySelectorAll('#prepRows .recipe-row').forEach(row => {
+    const key = row.querySelector('.rItem').value, qty = parseNum(row.querySelector('.rQty').value);
+    if (key && qty > 0) m.set(key, round3((m.get(key) || 0) + qty));
+  });
+  if (!m.size) return toast('Agrega al menos un ingrediente con su cantidad.');
+  const x = { id: $('#prepId').value || uid(), name, unit, yieldQty: round3(yieldQty), ingredients: [...m].map(([k, q]) => recipeRef(k, q)), updatedAt: nowIso(), updatedBy: byMe() };
+  if (prepCost(x, []).missing.some(t => t.includes('se usa a sí misma'))) return toast('Una preparación no puede usarse a sí misma, ni a través de otra.');
+  track(ff.setDoc(dref('preparations', x.id), x), 'guardar la preparación');
+  resetPrepForm();
+  toast('Preparación guardada.');
+});
+$('#prepList').addEventListener('click', async e => {
+  const ed = e.target.closest('[data-pedit]'), dl = e.target.closest('[data-pdel]');
+  if ((ed || dl) && !requireAdmin()) return;
+  if (ed) {
+    const x = prepById(ed.dataset.pedit); if (!x) return;
+    resetPrepForm();
+    $('#prepId').value = x.id; $('#prepName').value = x.name; $('#prepUnit').value = x.unit; $('#prepYield').value = x.yieldQty;
+    $('#prepRows').innerHTML = '';
+    (x.ingredients || []).forEach(r => addPrepRow(r.itemId ? 'i:' + r.itemId : 'p:' + r.prepId, r.qty));
+    $('#prepFormTitle').textContent = 'Editar preparación'; $('#prepSave').textContent = 'Guardar cambios';
+    $('#prepCancel').classList.remove('hidden');
+    $('#prepForm').scrollIntoView({ behavior: 'smooth' });
+  }
+  if (dl) {
+    const x = prepById(dl.dataset.pdel); if (!x) return;
+    const usedBy = products.filter(p => [...(p.recipe || []), ...variantsOf(p).flatMap(v => v.recipe || [])].some(r => r.prepId === x.id));
+    const inPreps = preparations.filter(o => (o.ingredients || []).some(r => r.prepId === x.id));
+    const names = [...usedBy.map(p => p.name), ...inPreps.map(o => o.name)];
+    if (!(await ask({ title: `¿Eliminar "${x.name}"?`, text: names.length ? `Se quitará de: ${names.join(', ')}.` : 'Se borrará esta preparación.', ok: 'Eliminar' }))) return;
+    const strip = rec => (rec || []).filter(r => r.prepId !== x.id);
+    const b = ff.writeBatch(fs);
+    b.delete(dref('preparations', x.id));
+    usedBy.forEach(p => b.update(dref('products', p.id), clean({ recipe: strip(p.recipe), variants: variantsOf(p).map(v => ({ ...v, recipe: strip(v.recipe) })) })));
+    inPreps.forEach(o => b.update(dref('preparations', o.id), { ingredients: strip(o.ingredients) }));
+    commit(b, 'eliminar la preparación');
+  }
 });
 
 /* ================= cierre de caja ================= */
@@ -2131,9 +2552,11 @@ const toInput = c => (c == null ? '' : (c / 100).toFixed(2));
 /* ----- cierre automático -----
    No server runs in the background, so any phone with the app open does it: at 11:50 pm (shop time) for today,
    and on opening the app for any earlier day that had activity and was never closed. Automatic closes have no
-   cash count; they assume the expected cash stayed in the register, so the next day's starting cash chains on.
+   cash count; they assume all the cash was taken out at closing (the shop starts each day with an empty register).
    They update themselves if late sales sync in, and are replaced as soon as someone closes the day by hand. */
 const AUTO_CLOSE_AT = '23:50';
+// All the cash is taken out every night, so a day starts at $0, unless someone closed by hand and chose to leave some.
+const openingFrom = prev => (prev && !prev.auto ? prev.leftInRegister || 0 : 0);
 const AUTO_BY = { uid: 'auto', name: 'Automático' };
 function cashFromLive(day) {
   const S = sumStats(live.stats.filter(s => s.day === day));
@@ -2162,11 +2585,11 @@ async function autoClose() {
       if (existing && !existing.auto) { prev = existing; continue; } // closed by a person: never touched
       const { cashSales, cashExpenses, active } = cashFromLive(day);
       if (!active && !existing) continue;
-      const openingCash = prev ? prev.leftInRegister : 0;
+      const openingCash = openingFrom(prev);
       const expected = openingCash + cashSales - cashExpenses;
       const doc = { day, auto: true, closedAt: existing?.closedAt || nowIso(), openingCash, cashSales, cashExpenses, expected,
-        counted: null, difference: null, withdrawn: 0, leftInRegister: expected, notes: 'Cierre automático (sin conteo de efectivo)', closedBy: AUTO_BY };
-      if (!existing || existing.openingCash !== openingCash || existing.cashSales !== cashSales || existing.cashExpenses !== cashExpenses) {
+        counted: null, difference: null, withdrawn: Math.max(expected, 0), leftInRegister: 0, notes: 'Cierre automático (sin conteo; se supone que se retiró todo el efectivo)', closedBy: AUTO_BY };
+      if (!existing || existing.openingCash !== openingCash || existing.cashSales !== cashSales || existing.cashExpenses !== cashExpenses || existing.leftInRegister !== 0) {
         b.set(dref('closures', day), doc); n++;
       }
       prev = doc;
@@ -2189,7 +2612,7 @@ async function renderClose(force) {
     closeFormKey = key;
     const prev = closure ? null : await previousClosure(day);
     if (token !== closeToken) return;
-    $('#closeOpening').value = toInput(closure ? closure.openingCash : prev ? prev.leftInRegister : 0);
+    $('#closeOpening').value = toInput(closure ? closure.openingCash : openingFrom(prev));
     $('#closeCounted').value = toInput(closure?.counted);
     $('#closeWithdrawn').value = closure && !closure.auto ? toInput(closure.withdrawn) : '';
     $('#closeNotes').value = closure && !closure.auto ? closure.notes || '' : '';
@@ -2209,7 +2632,7 @@ function updateCloseCalc() {
   $('#cCashExp').textContent = money(closeCtx.cashExpenses);
   $('#cExpected').textContent = money(expected);
   const counted = parseMoney($('#closeCounted').value);
-  const withdrawn = parseMoney($('#closeWithdrawn').value || '0');
+  const wRaw = $('#closeWithdrawn').value.trim(), withdrawn = wRaw === '' ? counted : parseMoney(wRaw); // empty = everything
   if (isNaN(counted)) {
     $('#closeDiff').innerHTML = '<span class="hint">Escribe el efectivo contado para ver si cuadra.</span>';
     $('#closeLeft').textContent = '—';
@@ -2223,7 +2646,7 @@ function updateCloseCalc() {
   let status = '';
   if (c && c.auto) {
     status = `<p><span class="pill bajo">Cierre automático</span> <span class="meta">${fmtDateTime(c.closedAt)} · sin conteo de efectivo</span></p>
-      <p class="hint">Se calculó solo, suponiendo que quedaron ${money(c.leftInRegister)} en caja. Si cuentas el efectivo, escríbelo y toca "Cerrar con conteo".</p>`;
+      <p class="hint">Se calculó solo, suponiendo que se retiró todo el efectivo (${money(c.withdrawn || 0)}) y la caja quedó en $0. Si cuentas el efectivo, escríbelo y toca "Cerrar con conteo".</p>`;
   } else if (c) {
     status = `<p><span class="pill ok">Cerrado</span> <span class="meta">${fmtDateTime(c.closedAt)}${c.closedBy?.name ? ' · ' + esc(c.closedBy.name) : ''}</span></p>`;
     if (c.cashSales !== closeCtx.cashSales || c.cashExpenses !== closeCtx.cashExpenses)
@@ -2242,9 +2665,9 @@ $('#closeSave').addEventListener('click', async () => {
   if (!closeCtx) return;
   const opening = parseMoney($('#closeOpening').value || '0');
   const counted = parseMoney($('#closeCounted').value);
-  const withdrawn = parseMoney($('#closeWithdrawn').value || '0');
   if (isNaN(opening) || opening < 0) return toast('El fondo inicial no es válido.');
   if (isNaN(counted) || counted < 0) return toast('Escribe cuánto efectivo contaste.');
+  const wRaw = $('#closeWithdrawn').value.trim(), withdrawn = wRaw === '' ? counted : parseMoney(wRaw); // empty = everything
   if (isNaN(withdrawn) || withdrawn < 0) return toast('El retiro no es válido.');
   if (withdrawn > counted) return toast('No puedes retirar más de lo que hay en caja.');
   const expected = opening + closeCtx.cashSales - closeCtx.cashExpenses;
@@ -2346,14 +2769,14 @@ function csvCell(v) {
 const toCsv = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\n'); // BOM so Excel reads accents
 async function buildExport() {
   const all = async name => docsOf(await getDocsSafe(col(name)));
-  const [p, inv, mov, s, exp, clo] = await Promise.all(['products', 'inventory', 'movements', 'sales', 'expenses', 'closures'].map(all));
+  const [p, inv, mov, s, exp, clo, preps] = await Promise.all(['products', 'inventory', 'movements', 'sales', 'expenses', 'closures', 'preparations'].map(all));
   exp.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   clo.sort((a, b) => a.day.localeCompare(b.day));
   s.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   mov.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const stamp = localDay();
   const slug = settings.shopName.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'negocio';
-  const json = JSON.stringify({ app: APP_ID, format: 4, exportedAt: nowIso(), settings, products: p, inventory: inv, movements: mov, sales: s, expenses: exp, closures: clo });
+  const json = JSON.stringify({ app: APP_ID, format: 4, exportedAt: nowIso(), settings, products: p, inventory: inv, preparations: preps, movements: mov, sales: s, expenses: exp, closures: clo });
   const hm = iso => shopHM(new Date(iso));
   const sales = [['venta_id', 'fecha', 'hora', 'producto', 'variante', 'canal', 'cantidad', 'precio_unitario', 'importe', 'total_venta', 'forma_pago', 'anulada', 'vendio']];
   s.forEach(sale => sale.items.forEach(i => sales.push([
@@ -2430,10 +2853,11 @@ async function importData(data, progress = () => {}) {
   const ops = [];
   if (data.settings && canAdmin()) {
     const s = data.settings;
-    ops.push([dref('settings', 'main'), { shopName: s.shopName || DEFAULT_SETTINGS.shopName, currency: s.currency || '$', paymentMethods: s.paymentMethods || DEFAULT_SETTINGS.paymentMethods }]);
+    ops.push([dref('settings', 'main'), { shopName: s.shopName || DEFAULT_SETTINGS.shopName, currency: s.currency || '$', paymentMethods: s.paymentMethods || DEFAULT_SETTINGS.paymentMethods, marginTarget: s.marginTarget ?? DEFAULT_SETTINGS.marginTarget }]);
   }
   (data.products || []).forEach(p => ops.push([dref('products', p.id), clean({ deliveryPrice: null, recipe: [], variants: [], ...p })]));
   (data.inventory || []).forEach(i => ops.push([dref('inventory', i.id), clean(i)]));
+  (data.preparations || []).forEach(x => ops.push([dref('preparations', x.id), clean(x)]));
   (data.movements || []).forEach(m => ops.push([dref('movements', m.id), clean(m)]));
   (data.sales || []).forEach(s => ops.push([dref('sales', s.id), clean({ voided: false, ...s, createdBy: s.createdBy || { uid: me.uid, name: `${me.name} (importado)` } })]));
   (data.expenses || []).forEach(e => ops.push([dref('expenses', e.id), clean(e)]));
@@ -2705,7 +3129,7 @@ $('#settingsForm').addEventListener('submit', e => {
       currency: $('#setCurrency').value,
       paymentMethods: methods.length ? methods : DEFAULT_SETTINGS.paymentMethods
     };
-    track(ff.setDoc(dref('settings', 'main'), next), 'guardar los ajustes');
+    track(ff.setDoc(dref('settings', 'main'), next, { merge: true }), 'guardar los ajustes');
   }
   checkBackupReminder();
   toast('Ajustes guardados.');
@@ -2721,6 +3145,16 @@ async function ensurePersistentStorage() {
 
 /* ================= arranque ================= */
 (async function init() {
+  if (IS_QA) {
+    $('#qaBand').classList.remove('hidden');
+    document.title = 'QA · ' + document.title;
+    document.querySelector('link[rel="manifest"]').href = 'manifest-qa.webmanifest';
+    document.querySelector('meta[name="theme-color"]').content = '#b5462e';
+  }
+  if (!FIREBASE_CONFIG || !SUPER_UID) {
+    showAuth('error', 'Falta configurar el proyecto de Firebase de QA (ENVS.qa en index.html).');
+    return;
+  }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   ['#salesDate', '#expDate', '#closeDate'].forEach(s => { $(s).value = localDay(); });
   renderSecurity();
@@ -2733,6 +3167,7 @@ async function ensurePersistentStorage() {
     return;
   }
   ensurePersistentStorage();
+  resetBuyForm(); resetPrepForm();
   fa.onAuthStateChanged(auth, onUser);
 })();
 </script>

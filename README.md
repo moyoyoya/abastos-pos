@@ -3,10 +3,22 @@
 Web app hosted on GitHub Pages. Data lives in Firebase (Firestore) and every phone keeps an offline copy:
 sales keep working without signal and upload when it returns. Several phones can sell at the same time.
 
+## Environments: production and QA
+- Production: `moyoyoya.github.io/abastos-pos/` (repo `abastos-pos`, Firebase project `abastosbrew-gdl`).
+- QA: `moyoyoya.github.io/abastos-pos-qa/` (repo `abastos-pos-qa`, its own Firebase project). Same files in both repos.
+- The address picks the environment (`ENVS` near the top of `index.html`): QA gets its own database, logins, per-phone
+  settings and offline cache, a red "QA · Pruebas" band, and installs as "QA Abastos".
+- Rules: `firestore.rules` → production project; `firestore-qa.rules` → QA project (only the super user's UID differs).
+- Release flow: upload to the QA repo → test → upload the same files to the production repo.
+- Real data for testing: in production, Más → Respaldo y ajustes → "Enviar respaldo" (the .txt file); in QA, signed in
+  as super user, "Restaurar" that file. Users are not copied: QA has its own logins.
+
 ## Files
 - `index.html` – the whole app (UI + logic). Firebase config and `SUPER_UID` are at the top of the script.
 - `firestore.rules` – security rules. Paste into Firebase Console → Firestore Database → Rules → Publish.
-- `sw.js` – caches the app, fonts and the Firebase SDK so the app opens without internet.
+- `sw.js` – caches the app, fonts and the Firebase SDK so the app opens without internet. Cache names include the site's address, so production and QA never clear each other's.
+- `manifest-qa.webmanifest` – the QA site's install name and color.
+- `firestore-qa.rules` – the same rules for the QA project.
 - `manifest.webmanifest`, `icon-*.png`, `logo.png` – installable app, Abastos Brew branding.
 
 ## One-time setup
@@ -41,7 +53,8 @@ Deactivating a user (Usuarios → Desactivar) locks them out at once; their past
 ## Data model (Firestore)
 `products`, `inventory` (stock changed only by increments, so concurrent sales add up), `movements`,
 `sales` (each with `createdBy`), `dailyStats/{day}` (running totals for fast summaries), `expenses`,
-`closures/{day}`, `settings/main`, `settings/menuBase`, `users/{uid}`.
+`closures/{day}`, `settings/main`, `settings/menuBase`, `preparations`, `users/{uid}`.
+Each supply keeps its last 8 purchase prices in `inventory/{id}.purchases`.
 
 ## Time
 - Everything uses Guadalajara time (`America/Mexico_City`), whatever the phone's own time zone.
@@ -51,8 +64,9 @@ Deactivating a user (Usuarios → Desactivar) locks them out at once; their past
 ## Automatic day close
 - At 11:50 pm shop time, any phone with the app open closes the day if nobody did. Days missed that way are closed the
   next time any phone opens the app online.
-- Automatic closes have no cash count: they assume the expected cash stayed in the register, so the next day's starting cash
-  chains on. They refresh themselves if late sales sync in. Closing by hand ("Cerrar con conteo") replaces them.
+- The shop takes all the cash out every night. Automatic closes have no cash count and assume everything was withdrawn,
+  so each day starts at $0. They refresh themselves if late sales sync in. Closing by hand ("Cerrar con conteo") replaces them.
+- Closing by hand: "Retiro" empty means everything is withdrawn. Typing a smaller amount leaves the rest as the next day's starting cash.
 
 ## Editing a sale
 Admins: Ventas → Editar loads the sale into the cart. Add/remove items or change payment, then "Guardar cambios".
@@ -64,6 +78,17 @@ Day totals and inventory are adjusted by the difference. Every edit keeps the ve
 - Productos → **Guardar como menú base** (admins) updates it after menu changes. **Restaurar menú base** puts back
   products that were deleted or changed since; products added later are left alone. It always asks first.
 - The printed menu in the code (`MENU`) is only used when the shop has no products at all.
+
+## Purchases and costs
+- Gastos → **Compra de insumos**: one row per thing bought (supply, quantity in its unit, amount paid). Saved as one expense
+  (category Insumos), records each price in the supply's history, and optionally adds the quantities to stock.
+  "+ Nuevo insumo…" creates a supply on the spot. Deleting the expense also removes its prices from the cost history.
+- **Preparaciones** (Más → Costos): cooked intermediates such as cooked meat, sauces or totopos. A batch uses supplies or
+  other preparations and yields an amount (1 kg raw meat → 800 g cooked). Used for cost only; they don't move inventory.
+- Product recipes can mix supplies (deducted from stock when sold) and preparations (cost only). Variants can use either.
+- **Costos** tab: every dish (and variant) with cost, price, profit and margin, flagged against a target margin (admins set it).
+  The cost comes from the latest purchase or the average of the last 3–6 purchases (switch at the top, per phone).
+  Tap a dish to see its breakdown. Admins can "Fijar costo" for a supply with no purchases yet.
 
 ## Selling
 Payment defaults to Efectivo (tap another method if needed); "efectivo recibido" isn't asked. A sale is: products → Cobrar.
@@ -81,7 +106,7 @@ Payment defaults to Efectivo (tap another method if needed); "efectivo recibido"
 
 ## Publishing an update
 1. Upload the changed files to the repo (GitHub Pages redeploys in about a minute).
-2. Bump `CACHE = 'abastos-pos-v19'` in `sw.js` to the next number.
+2. Bump `VERSION = 'abastos-pos-v21'` in `sw.js` to the next number.
 3. Phones pick up the new version the next times they open the app with internet.
 
 ## Backups
