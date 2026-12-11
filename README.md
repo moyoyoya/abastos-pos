@@ -121,7 +121,7 @@ orders, print under the item on every ticket, appear in edit history, and export
 
 ## Publishing an update
 1. Upload the changed files to the repo (GitHub Pages redeploys in about a minute).
-2. Bump `VERSION = 'abastos-pos-v26'` in `sw.js` to the next number.
+2. Bump `VERSION = 'abastos-pos-v27'` in `sw.js` to the next number.
 3. Phones pick up the new version the next times they open the app with internet.
 
 ## Backups

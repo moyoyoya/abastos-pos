@@ -1,7 +1,7 @@
 // Offline support: serve app files from cache, refresh them in the background when online.
 // Production (/abastos-pos/) and QA (/abastos-pos-qa/) live on the same domain and share the browser's cache storage,
 // so every cache name carries this site's address and each site only ever touches its own.
-const VERSION = 'abastos-pos-v26';
+const VERSION = 'abastos-pos-v27';
 const SCOPE = self.registration.scope;               // e.g. https://moyoyoya.github.io/abastos-pos-qa/
 const IS_QA = /-qa\/$/.test(SCOPE);
 const CACHE = VERSION + '@' + SCOPE;

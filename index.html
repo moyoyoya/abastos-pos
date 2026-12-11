@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Abastos Brew · Punto de venta</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#23201c">
@@ -21,6 +21,7 @@
 }
 *{box-sizing:border-box}
 .qa-band{background:#b5462e;color:#fff;text-align:center;font-family:var(--display);font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px}
+input,select,textarea{font-size:max(16px,1em)!important}
 body{margin:0;font-family:var(--body);background:var(--bg);color:var(--ink);font-size:17px}
 h1,h2,h3,label,.tabs,.stat,.total-row,.pill,.stock-big,.price,.price-txt,.change{font-family:var(--display)}
 button{font:inherit;font-family:var(--display);border:0;border-radius:6px;padding:12px 16px;cursor:pointer;min-height:48px;text-transform:uppercase;letter-spacing:.05em}
@@ -921,12 +922,20 @@ let pendingWrites = 0;
 const pendingBy = {};
 const anyPending = () => pendingWrites > 0 || Object.values(pendingBy).some(Boolean);
 function errText(err, what) {
-  if (err && err.code === 'permission-denied') return `No tienes permiso para ${what}.`;
+  if (err && err.code === 'permission-denied') return `Firebase no permitió ${what}. Si eres cajero, avisa al administrador: puede faltar publicar las reglas más recientes (firestore.rules) o tu usuario no tiene permiso para esto.`;
   return `No se pudo ${what}. ${err && err.message ? err.message : ''}`;
+}
+// Write errors open a box that stays until it's closed (a toast can be missed or hidden).
+let errorShowing = false;
+function showWriteError(err, what) {
+  console.error(err);
+  if (errorShowing) return;
+  errorShowing = true;
+  ask({ title: 'No se pudo guardar', text: errText(err, what), ok: 'Entendido', cancel: false }).then(() => { errorShowing = false; });
 }
 function track(promise, what) {
   pendingWrites++; renderSync();
-  promise.catch(err => { console.error(err); toast(errText(err, what), 7000); })
+  promise.catch(err => showWriteError(err, what))
     .finally(() => { pendingWrites--; renderSync(); });
   return promise;
 }
@@ -1949,8 +1958,11 @@ $('#saveOrder').addEventListener('click', async () => {
   }
   // No questions asked: a name or table, if wanted, goes in the note.
   const o = { id: uid(), status: 'open', label: null, items, note, createdAt: now, day: localDay(), createdBy: byMe() };
-  track(ff.setDoc(dref('orders', o.id), o), 'guardar el pedido');
-  openOrders = [...openOrders.filter(x => x.id !== o.id), o]; // show it right away; the listener confirms it
+  const saved = [...cart];
+  track(ff.setDoc(dref('orders', o.id), o), 'guardar el pedido').catch(() => {
+    // Rejected: put the products back so nothing is lost (unless something else is already in the cart).
+    if (!cart.size && !editing && !orderOpen) { saved.forEach(([k, q]) => cart.set(k, q)); renderCart(); openCart(); }
+  });
   cart.clear(); $('#saleNote').value = ''; renderCart(); closeCart(); renderOrders();
   toast('Pedido guardado.');
   if (btSupported() && printer.name) printKitchen(o);
