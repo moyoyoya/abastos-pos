@@ -77,9 +77,17 @@ h2::before{content:"✱ ";color:var(--accent)}
 .cart-item{flex-wrap:wrap}
 .it-note{display:block;margin-top:2px;font-size:14px;color:var(--accent);font-style:italic}
 .add-note{background:none;border:0;padding:2px 0;margin-top:2px;color:var(--muted);font-size:13px;text-decoration:underline;min-height:0;cursor:pointer;font-family:inherit;text-transform:none;letter-spacing:0}
-.note-edit{display:flex;gap:6px;width:100%;margin-top:4px}
-.note-edit input{margin:0;flex:1;font-size:16px;padding:8px 10px}
-.note-edit button{min-height:0;padding:8px 14px}
+.note-panel{width:100%;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.note-panel .seg{margin:0 0 8px}
+.note-panel .seg button{font-size:13px;padding:8px 6px;min-height:0}
+.note-panel input{margin:0;padding:8px 10px}
+.note-panel label{display:flex;align-items:center;gap:8px;margin:6px 0;text-transform:none;letter-spacing:0;color:var(--ink);font-size:15px}
+.note-panel label span{width:70px;flex:none;color:var(--muted)}
+.note-panel .row{display:flex;gap:8px;margin-top:8px}
+.note-panel .row button{flex:1;min-height:0;padding:10px}
+.unit-notes{list-style:none;margin:4px 0 0;padding:0}
+.unit-notes li{font-size:14px;color:var(--accent);font-style:italic;padding:1px 0;display:block;border:0;background:none;margin:0}
+.unit-notes li.plain{color:var(--muted)}
 .qty{display:flex;align-items:center;gap:6px}
 .qty button{min-height:40px;min-width:40px;padding:0;background:var(--accent-soft);font-size:20px}
 .total-row{display:flex;justify-content:space-between;align-items:baseline;font-size:24px;margin:12px 0;text-transform:uppercase;border-top:2px solid var(--rule);padding-top:10px}
@@ -1511,10 +1519,19 @@ dialog.addEventListener('click', e => {
 // While editing a past sale, items keep the price they were sold at, even if the menu changed since.
 let editing = null; // { sale, prices: Map(key → unitPrice), info: Map(key → original item) }
 // A cart line is product + channel + variant + note: "1 Latte, mucha azúcar" and "1 Latte" are separate lines.
-const itemKey = i => `${i.productId}|${i.channel || 'tienda'}|${i.variantId || ''}|${encodeURIComponent(i.note || '')}`;
-const keyNote = key => decodeURIComponent(key.split('|')[3] || '');
+// Two kinds of notes: one note for the whole line (key ends in the note), or one note per unit ("Una para cada uno"):
+// then the key ends in "*" + an id and unitNotes keeps the list, in order, one entry per unit ('' = no note).
+const unitNotes = new Map();
+const isUnitKey = key => (key.split('|')[3] || '').startsWith('*');
+function itemKey(i) {
+  const base = `${i.productId}|${i.channel || 'tienda'}|${i.variantId || ''}`;
+  if (Array.isArray(i.notes) && i.notes.length) { const k = `${base}|*${uid()}`; unitNotes.set(k, [...i.notes]); return k; }
+  return `${base}|${encodeURIComponent(i.note || '')}`;
+}
+const keyNote = key => isUnitKey(key) ? '' : decodeURIComponent(key.split('|')[3] || '');
 const withNote = (key, note) => key.split('|').slice(0, 3).join('|') + '|' + encodeURIComponent(note);
-let noteEditKey = null; // the cart line whose note is being typed
+let noteEditKey = null;  // the cart line whose notes panel is open
+let noteDraft = null;    // { mode: 'same' | 'each', same: '', each: [] } while the panel is open
 const cartItems = () => [...cart].map(([key, qty]) => {
   const [id, channel, vid] = key.split('|');
   const orig = editing?.info.get(key);
@@ -1522,7 +1539,8 @@ const cartItems = () => [...cart].map(([key, qty]) => {
   if (!p) { if (!orig) return null; p = { id, name: orig.name, price: orig.unitPrice, recipe: [], variants: [] }; }
   const v = variantOf(p, vid) || (orig?.variant ? { id: vid, name: orig.variant, extra: 0, recipe: [] } : null);
   const price = editing?.prices.has(key) ? editing.prices.get(key) : unitPrice(p, channel, v);
-  return { key, p, v, channel, qty, price, note: keyNote(key) || null };
+  const notes = isUnitKey(key) ? (unitNotes.get(key) || []).slice(0, qty) : null;
+  return { key, p, v, channel, qty, price, note: keyNote(key) || null, notes: notes && notes.some(Boolean) ? notes.concat(Array(Math.max(0, qty - notes.length)).fill('')) : null };
 }).filter(Boolean);
 const cartTotal = () => cartItems().reduce((s, i) => s + i.price * i.qty, 0);
 function cartConsumption() {
@@ -1533,16 +1551,21 @@ function cartConsumption() {
 }
 function renderCart() {
   const items = cartItems();
-  const typing = document.activeElement && document.activeElement.id === 'noteInput' ? document.activeElement.value : null;
-  $('#cartList').innerHTML = items.length ? items.map(({ key, p, v, channel, qty, price, note }) =>
+  const focusIdx = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.nidx : undefined;
+  if (noteEditKey && !cart.has(noteEditKey)) { noteEditKey = null; noteDraft = null; }
+  $('#cartList').innerHTML = items.length ? items.map(({ key, p, v, channel, qty, price, note, notes }) =>
     `<li class="cart-item"><span class="name">${esc(p.name)}${v ? ` · ${esc(v.name)}` : ''}${channel === 'delivery' ? '<span class="chan">Delivery</span>' : ''}<br><span class="hint">${money(price)} c/u</span>
        ${note ? `<span class="it-note">→ ${esc(note)}</span>` : ''}
-       ${noteEditKey === key ? '' : `<button type="button" class="add-note" data-note="${esc(key)}">${note ? 'editar nota' : '+ nota'}</button>`}</span>
+       ${notes ? `<ul class="unit-notes">${notes.map(n => n ? `<li>1 → ${esc(n)}</li>` : '<li class="plain">1 sin nota</li>').join('')}</ul>` : ''}
+       ${noteEditKey === key ? '' : `<button type="button" class="add-note" data-note="${esc(key)}">${note || notes ? 'editar notas' : '+ nota'}</button>`}</span>
      <span class="qty"><button data-dec="${key}" aria-label="Menos">−</button><strong>${qty}</strong><button data-inc="${key}" aria-label="Más">+</button></span>
      <strong>${money(price * qty)}</strong>
-     ${noteEditKey === key ? `<div class="note-edit"><input id="noteInput" maxlength="80" autocomplete="off" placeholder="Ej.: 1 con mucha azúcar, sin crema" value="${esc(note || '')}" aria-label="Nota del producto"><button type="button" class="primary" id="noteOk">OK</button></div>` : ''}</li>`
+     ${noteEditKey === key ? notePanel(p, v, qty) : ''}</li>`
   ).join('') : '<li class="hint" style="padding:8px 0">Toca productos para agregarlos.</li>';
-  if (noteEditKey && $('#noteInput')) { if (typing !== null) $('#noteInput').value = typing; $('#noteInput').focus(); }
+  if (noteEditKey) {
+    const target = $(`#cartList [data-nidx="${focusIdx ?? (noteDraft.mode === 'same' ? 's' : 0)}"]`);
+    if (target) { target.focus(); const n = target.value.length; try { target.setSelectionRange(n, n); } catch {} }
+  }
   const short = cartConsumption().map(c => ({ c, i: invById(c.itemId) })).filter(({ c, i }) => i.stock < c.qty);
   $('#cartStockWarn').classList.toggle('hidden', !short.length);
   $('#cartStockWarn').textContent = short.length
@@ -1573,31 +1596,68 @@ function renderCart() {
   $('#cartBarTotal').textContent = money(cartTotal());
   if (!n && !editing && !orderOpen) closeCart();
 }
-// The note covers the whole line: "2 Latte" + note "1 con mucha azúcar" stays one line, so the ticket stays short.
-// If another line of the same product ends up with the same note, they merge.
-function applyNote() {
-  const key = noteEditKey, inp = $('#noteInput');
-  noteEditKey = null;
-  if (!key || !inp || !cart.has(key)) return renderCart();
-  const text = inp.value.trim().replace(/\s+/g, ' '), old = keyNote(key), qty = cart.get(key);
-  if (text === old) return renderCart();
-  const target = withNote(key, text);
-  const move = qty;
-  // Rebuild the cart in the same order, with the noted unit right below (or in place of) its original line.
-  const entries = [];
-  for (const [k, q] of cart) {
-    if (k === target) continue;
-    if (k === key) {
-      if (q - move > 0) entries.push([k, q - move]);
-      entries.push([target, (cart.get(target) || 0) + move]);
-    } else entries.push([k, q]);
-  }
-  cart.clear(); entries.forEach(([k, q]) => cart.set(k, q));
-  // keep the price of a line being edited from a past sale
-  if (editing && editing.prices.has(key)) { editing.prices.set(target, editing.prices.get(key)); editing.info.set(target, { ...editing.info.get(key), note: text || null }); }
+function notePanel(p, v, qty) {
+  const d = noteDraft, label = p.name + (v ? ' ' + v.name : '');
+  const tabs = qty > 1 ? `<div class="seg"><button type="button" data-nmode="same" class="${d.mode === 'same' ? 'on' : ''}">Misma nota para ${qty === 2 ? 'los 2' : `los ${qty}`}</button><button type="button" data-nmode="each" class="${d.mode === 'each' ? 'on' : ''}">Una para cada uno</button></div>` : '';
+  const body = d.mode === 'same' || qty === 1
+    ? `<input data-nidx="s" maxlength="80" autocomplete="off" placeholder="Ej.: deslactosada, sin crema" value="${esc(d.same)}" aria-label="Nota">`
+    : Array.from({ length: qty }, (_, n) => `<label><span>${esc(p.name)} ${n + 1}</span><input data-nidx="${n}" maxlength="80" autocomplete="off" placeholder="(sin nota)" value="${esc(d.each[n] || '')}" aria-label="Nota de ${esc(label)} ${n + 1}"></label>`).join('');
+  return `<div class="note-panel">${tabs}${body}<div class="row"><button type="button" class="secondary" id="noteCancel">Cancelar</button><button type="button" class="primary" id="noteOk">Listo</button></div></div>`;
+}
+function openNotePanel(key) {
+  const qty = cart.get(key), per = isUnitKey(key) ? (unitNotes.get(key) || []) : null;
+  noteEditKey = key;
+  noteDraft = per && qty > 1
+    ? { mode: 'each', same: '', each: Array.from({ length: qty }, (_, n) => per[n] || '') }
+    : { mode: 'same', same: keyNote(key), each: Array(qty).fill(keyNote(key)) };
   renderCart();
 }
-$('#cartList').addEventListener('keydown', e => { if (e.target.id === 'noteInput' && e.key === 'Enter') { e.preventDefault(); applyNote(); } });
+// Replace one cart line by another key, keeping its place in the list (and merging with an identical line).
+function replaceLine(key, target) {
+  if (target === key) return;
+  const qty = cart.get(key), entries = [];
+  for (const [k, q] of cart) {
+    if (k === target) continue;
+    if (k === key) entries.push([target, (cart.get(target) || 0) + qty]);
+    else entries.push([k, q]);
+  }
+  cart.clear(); entries.forEach(([k, q]) => cart.set(k, q));
+  if (editing && editing.prices.has(key)) { editing.prices.set(target, editing.prices.get(key)); editing.info.set(target, editing.info.get(key)); }
+  unitNotes.delete(key);
+}
+// "Misma nota": one note for the whole line (lines of the same product with the same note merge).
+// "Una para cada uno": a note per unit, kept in order and never grouped, so the kitchen knows which is which.
+function applyNote() {
+  const key = noteEditKey, d = noteDraft;
+  noteEditKey = null; noteDraft = null;
+  if (!key || !d || !cart.has(key)) return renderCart();
+  const qty = cart.get(key), clean1 = t => String(t || '').trim().replace(/\s+/g, ' ');
+  if (d.mode === 'each' && qty > 1) {
+    const list = Array.from({ length: qty }, (_, n) => clean1(d.each[n]));
+    if (list.some(Boolean)) {
+      const target = isUnitKey(key) ? key : key.split('|').slice(0, 3).join('|') + '|*' + uid();
+      unitNotes.set(target, list);
+      if (target !== key) replaceLine(key, target);
+      unitNotes.set(target, list);
+      return renderCart();
+    }
+    d.same = '';
+  }
+  const text = clean1(d.same);
+  replaceLine(key, withNote(key, text));
+  renderCart();
+}
+$('#cartList').addEventListener('input', e => {
+  const i = e.target.dataset ? e.target.dataset.nidx : undefined;
+  if (i === undefined || !noteDraft) return;
+  if (i === 's') noteDraft.same = e.target.value; else noteDraft.each[+i] = e.target.value;
+});
+$('#cartList').addEventListener('keydown', e => {
+  if (e.target.dataset?.nidx === undefined || e.key !== 'Enter') return;
+  e.preventDefault();
+  const next = $(`#cartList [data-nidx="${+e.target.dataset.nidx + 1}"]`);
+  next ? next.focus() : applyNote();
+});
 const openCart = () => document.body.classList.add('cart-open');
 const closeCart = () => document.body.classList.remove('cart-open');
 $('#cartBar').addEventListener('click', openCart);
@@ -1615,13 +1675,25 @@ function updateChange() {
 $('#cashReceived').addEventListener('input', updateChange);
 $('#cartList').addEventListener('click', e => {
   const nb = e.target.closest('[data-note]');
-  if (nb) { noteEditKey = nb.dataset.note; renderCart(); return; }
+  if (nb) { openNotePanel(nb.dataset.note); return; }
   if (e.target.closest('#noteOk')) { applyNote(); return; }
+  if (e.target.closest('#noteCancel')) { noteEditKey = null; noteDraft = null; renderCart(); return; }
+  const nm = e.target.closest('[data-nmode]');
+  if (nm && noteDraft) {
+    if (nm.dataset.nmode === 'each' && noteDraft.mode === 'same') noteDraft.each = noteDraft.each.map(() => noteDraft.same);
+    noteDraft.mode = nm.dataset.nmode; renderCart(); return;
+  }
   const inc = e.target.closest('[data-inc]'), dec = e.target.closest('[data-dec]');
-  if (inc) cart.set(inc.dataset.inc, cart.get(inc.dataset.inc) + 1);
+  if (inc) {
+    const k = inc.dataset.inc;
+    cart.set(k, cart.get(k) + 1);
+    if (unitNotes.has(k)) unitNotes.get(k).push(''); // a new unit comes without a note
+    if (noteEditKey === k && noteDraft) noteDraft.each.push('');
+  }
   if (dec) {
-    const q = cart.get(dec.dataset.dec) - 1;
-    q > 0 ? cart.set(dec.dataset.dec, q) : cart.delete(dec.dataset.dec);
+    const k = dec.dataset.dec, q = cart.get(k) - 1;
+    if (q > 0) { cart.set(k, q); if (unitNotes.has(k)) unitNotes.get(k).length = q; if (noteEditKey === k && noteDraft) noteDraft.each.length = q; }
+    else { cart.delete(k); unitNotes.delete(k); }
   }
   if (inc || dec) renderCart();
 });
@@ -1631,7 +1703,7 @@ $('#paymentButtons').addEventListener('click', e => {
   payment = b.dataset.pay;
   renderCart();
 });
-function endEdit() { noteEditKey = null; editing = null; cart.clear(); payment = null; $('#cashReceived').value = ''; $('#saleNote').value = ''; renderCart(); }
+function endEdit() { noteEditKey = null; noteDraft = null; unitNotes.clear(); editing = null; cart.clear(); payment = null; $('#cashReceived').value = ''; $('#saleNote').value = ''; renderCart(); }
 $('#clearCart').addEventListener('click', () => {
   if (orderOpen) { leaveOrder(); toast('El pedido sigue abierto.'); return; }
   const wasEditing = !!editing;
@@ -1670,7 +1742,7 @@ function saveEdit(items, total, cashReceived, change) {
   const old = editing.sale, now = nowIso();
   const consumption = cartConsumption();
   const updated = {
-    items: items.map(({ p, v, channel, qty, price, note }) => ({ productId: p.id, name: p.name, variantId: v ? v.id : null, variant: v ? v.name : null, channel, unitPrice: price, qty, note })),
+    items: items.map(({ p, v, channel, qty, price, note, notes }) => ({ productId: p.id, name: p.name, variantId: v ? v.id : null, variant: v ? v.name : null, channel, unitPrice: price, qty, note, notes })),
     total, paymentMethod: payment, cashReceived, change, consumption, note: $('#saleNote').value.trim() || null, editedBy: byMe(), editedAt: now,
     edits: [...(old.edits || []), { at: now, by: byMe(), total: old.total, paymentMethod: old.paymentMethod, note: old.note || null, items: old.items }]
   };
@@ -1700,7 +1772,7 @@ $('#completeSale').addEventListener('click', () => {
   const consumption = cartConsumption();
   const sale = {
     id: uid(), createdAt: now.toISOString(), day: localDay(now),
-    items: items.map(({ p, v, channel, qty, price, note }) => ({ productId: p.id, name: p.name, variantId: v ? v.id : null, variant: v ? v.name : null, channel, unitPrice: price, qty, note })),
+    items: items.map(({ p, v, channel, qty, price, note, notes }) => ({ productId: p.id, name: p.name, variantId: v ? v.id : null, variant: v ? v.name : null, channel, unitPrice: price, qty, note, notes })),
     total, paymentMethod: payment, cashReceived, change, voided: false,
     note: $('#saleNote').value.trim() || null,
     orderId: orderOpen ? orderOpen.id : null, orderLabel: orderOpen ? orderOpen.label || null : null,
@@ -1827,6 +1899,7 @@ function receiptBytes(sale, copyLabel) {
     const extra = [i.variant, i.channel === 'delivery' ? 'Delivery' : ''].filter(Boolean).join(' · ');
     if (extra) txt('   ' + extra);
     if (i.note) wrapText('> ' + i.note, RECEIPT_COLS - 3).forEach(l => txt('   ' + l));
+    if (i.notes) i.notes.forEach(n => wrapText(n ? '1 > ' + n : '1   sin nota', RECEIPT_COLS - 3).forEach((l, k) => txt((k ? '       ' : '   ') + l)));
   });
   if (sale.note) { rule(); wrapText('Nota: ' + sale.note, RECEIPT_COLS).forEach(txt); }
   rule();
@@ -1858,6 +1931,7 @@ function kitchenBytes(o, modified = false) {
     b.push(...ESC.tall, ...ESC.boldOn); wrapText(`${i.qty} ${i.name}${i.variant ? ' ' + i.variant : ''}`, RECEIPT_COLS).forEach(txt);
     b.push(...ESC.boldOff);
     if (i.note) wrapText('> ' + i.note, RECEIPT_COLS - 2).forEach((l, n) => txt((n ? '    ' : '  ') + l));
+    if (i.notes) i.notes.forEach(n => wrapText(n ? '1 > ' + n : '1   sin nota', RECEIPT_COLS - 2).forEach((l, k) => txt((k ? '      ' : '  ') + l)));
     b.push(...ESC.normal);
     if (i.channel === 'delivery') txt('  (delivery)');
   });
@@ -1935,8 +2009,8 @@ $('#printAuto').addEventListener('change', e => { printer.auto = e.target.checke
    An order taken now and charged at the end. While open it lives in orders/{id} (status "open"), synced to every
    phone, and counts nowhere: sales, cash and inventory only move when it's charged (it then becomes a normal sale). */
 const orderName = o => o.label || (o.note ? o.note.split(/[,.;]/)[0].trim().slice(0, 30) : '') || 'pedido de las ' + fmtTime(o.createdAt);
-const orderItemsFromCart = () => cartItems().map(({ p, v, channel, qty, price, note }) =>
-  ({ productId: p.id, name: p.name, variantId: v ? v.id : null, variant: v ? v.name : null, channel, unitPrice: price, qty, note }));
+const orderItemsFromCart = () => cartItems().map(({ p, v, channel, qty, price, note, notes }) =>
+  ({ productId: p.id, name: p.name, variantId: v ? v.id : null, variant: v ? v.name : null, channel, unitPrice: price, qty, note, notes }));
 function leaveOrder() { orderOpen = null; cart.clear(); $('#saleNote').value = ''; renderCart(); }
 // Charged or cancelled on another phone while it was open here.
 function checkOpenOrder() {
@@ -1988,7 +2062,7 @@ function renderOrders() {
     const total = o.items.reduce((t, i) => t + i.unitPrice * i.qty, 0);
     const when = o.day === today ? fmtTime(o.createdAt) : fmtDateTime(o.createdAt);
     return `<li style="display:block"><div class="sale-head"><span><strong>${when}</strong>${o.label ? ' · ' + esc(o.label) : ''}${o.createdBy?.name ? ' · ' + esc(o.createdBy.name) : ''}</span><strong>${money(total)}</strong></div>
-      <ul class="order-items">${o.items.map(i => `<li>${i.qty}× ${esc(i.name)}${i.variant ? ` <span class="meta">· ${esc(i.variant)}</span>` : ''}${i.channel === 'delivery' ? ' <span class="chan">Delivery</span>' : ''}${i.note ? `<span class="it-note">→ ${esc(i.note)}</span>` : ''}</li>`).join('')}</ul>
+      <ul class="order-items">${o.items.map(i => `<li>${i.qty}× ${esc(i.name)}${i.variant ? ` <span class="meta">· ${esc(i.variant)}</span>` : ''}${i.channel === 'delivery' ? ' <span class="chan">Delivery</span>' : ''}${i.note ? `<span class="it-note">→ ${esc(i.note)}</span>` : ''}${i.notes ? `<ul class="unit-notes">${i.notes.map(n => n ? `<li>1 → ${esc(n)}</li>` : '<li class="plain">1 sin nota</li>').join('')}</ul>` : ''}</li>`).join('')}</ul>
       ${o.note ? `<div class="sale-note"><strong>Nota:</strong> ${esc(o.note)}</div>` : ''}
       ${o.updatedBy ? `<div class="meta">Modificado ${fmtTime(o.updatedAt)} · ${esc(o.updatedBy.name || '')}</div>` : ''}
       <div class="row sale-actions">
@@ -2018,7 +2092,7 @@ $('#ordersList').addEventListener('click', async e => {
 
 /* ================= ventas ================= */
 // Each edit keeps the version it replaced, so the full chain is: original → change 1 → change 2 … → current.
-const itemLabel = i => `${i.name}${i.variant ? ' · ' + i.variant : ''}${i.channel === 'delivery' ? ' (delivery)' : ''}${i.note ? ' → ' + i.note : ''}`;
+const itemLabel = i => `${i.name}${i.variant ? ' · ' + i.variant : ''}${i.channel === 'delivery' ? ' (delivery)' : ''}${i.note ? ' → ' + i.note : ''}${i.notes ? ' → ' + i.notes.map(n => n || 'sin nota').join(' / ') : ''}`;
 function diffItems(before, after) {
   const qty = list => { const m = new Map(); list.forEach(i => m.set(itemLabel(i), (m.get(itemLabel(i)) || 0) + i.qty)); return m; };
   const a = qty(before), b = qty(after), out = [];
@@ -2078,7 +2152,7 @@ async function renderSales() {
     const pills = (s.voided ? `<span class="pill agotado">Anulada${s.voidedBy?.name ? ' · ' + esc(s.voidedBy.name) : ''}</span>` : '')
       + (s.editedBy ? ` <button type="button" class="pill bajo pill-btn" data-history="${s.id}">Editada${(s.edits || []).length > 1 ? ` ${s.edits.length} veces` : ''}</button>` : '');
     const rows = s.items.map(i => `<tr><td class="q">${i.qty}×</td>
-        <td>${esc(i.name)}${i.variant ? ` <span class="meta">· ${esc(i.variant)}</span>` : ''}${i.channel === 'delivery' ? ' <span class="chan">Delivery</span>' : ''}${i.note ? `<span class="it-note">→ ${esc(i.note)}</span>` : ''}</td>
+        <td>${esc(i.name)}${i.variant ? ` <span class="meta">· ${esc(i.variant)}</span>` : ''}${i.channel === 'delivery' ? ' <span class="chan">Delivery</span>' : ''}${i.note ? `<span class="it-note">→ ${esc(i.note)}</span>` : ''}${i.notes ? `<ul class="unit-notes">${i.notes.map(n => n ? `<li>1 → ${esc(n)}</li>` : '<li class="plain">1 sin nota</li>').join('')}</ul>` : ''}</td>
         <td class="money">${money(i.unitPrice * i.qty)}</td></tr>`).join('');
     return `<li class="sale ${s.voided ? 'voided' : ''}">
       <div class="sale-head"><span><strong>${time}</strong>${s.orderLabel ? ' · Pedido ' + esc(s.orderLabel) : ''}${s.createdBy?.name ? ' · ' + esc(s.createdBy.name) : ''} · ${esc(s.paymentMethod)}</span><span>${pills}</span></div>
@@ -3033,7 +3107,7 @@ async function buildExport() {
   const sales = [['venta_id', 'fecha', 'hora', 'producto', 'variante', 'canal', 'cantidad', 'precio_unitario', 'importe', 'total_venta', 'forma_pago', 'anulada', 'vendio', 'nota', 'nota_producto']];
   s.forEach(sale => sale.items.forEach(i => sales.push([
     sale.id, sale.day, hm(sale.createdAt), i.name, i.variant || '', CHANNEL_LABEL[i.channel || 'tienda'], i.qty, (i.unitPrice / 100).toFixed(2), (i.unitPrice * i.qty / 100).toFixed(2),
-    (sale.total / 100).toFixed(2), sale.paymentMethod, sale.voided ? 'si' : 'no', sale.createdBy?.name || '', sale.note || '', i.note || ''
+    (sale.total / 100).toFixed(2), sale.paymentMethod, sale.voided ? 'si' : 'no', sale.createdBy?.name || '', sale.note || '', i.note || (i.notes ? i.notes.map(n => n || 'sin nota').join(' | ') : '')
   ])));
   const invRows = [['insumo', 'unidad', 'existencia', 'avisar_en', 'estado']];
   inv.sort(byName).forEach(i => invRows.push([i.name, i.unit, i.stock, i.lowAt ?? '', STATUS_LABEL[itemStatus(i)]]));
