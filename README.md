@@ -66,6 +66,9 @@ Each supply keeps its last 8 purchase prices in `inventory/{id}.purchases`.
   next time any phone opens the app online.
 - The shop takes all the cash out every night. Automatic closes have no cash count and assume everything was withdrawn,
   so each day starts at $0. They refresh themselves if late sales sync in. Closing by hand ("Cerrar con conteo") replaces them.
+- Safety: missing/invalid amounts count as 0; each phone remembers what it wrote per day and won't rewrite the same close
+  within 10 minutes; after 30 automatic-close writes in one session it stops until the app is reopened. (Before v29 an
+  invalid value made every open phone rewrite a close every few seconds, using up the free plan's 20,000 writes a day.)
 - Closing by hand: "Retiro" empty means everything is withdrawn. Typing a smaller amount leaves the rest as the next day's starting cash.
 
 ## Editing a sale
@@ -122,7 +125,7 @@ orders, print under the item on every ticket, appear in edit history, and export
 
 ## Publishing an update
 1. Upload the changed files to the repo (GitHub Pages redeploys in about a minute).
-2. Bump `VERSION = 'abastos-pos-v28'` in `sw.js` to the next number.
+2. Bump `VERSION = 'abastos-pos-v29'` in `sw.js` to the next number.
 3. Phones pick up the new version the next times they open the app with internet.
 
 ## Backups

@@ -2869,8 +2869,8 @@ async function dayCash(day) {
   const [stats, exps] = await Promise.all([rangeDocs('dailyStats', day, day), rangeDocs('expenses', day, day)]);
   const S = sumStats(stats);
   let cashSales = 0; const other = {};
-  Object.entries(S.byMethod).forEach(([m, v]) => { if (isCash(m)) cashSales += v; else if (v) other[m] = v; });
-  const cashExpenses = exps.filter(e => e.paidFrom === 'caja').reduce((t, e) => t + e.amount, 0);
+  Object.entries(S.byMethod).forEach(([m, v]) => { if (isCash(m)) cashSales += num(v); else if (num(v)) other[m] = num(v); });
+  const cashExpenses = exps.filter(e => e.paidFrom === 'caja').reduce((t, e) => t + num(e.amount), 0);
   return { cashSales, cashExpenses, other };
 }
 const toInput = c => (c == null ? '' : (c / 100).toFixed(2));
@@ -2884,18 +2884,26 @@ const AUTO_CLOSE_AT = '23:50';
 // All the cash is taken out every night, so a day starts at $0, unless someone closed by hand and chose to leave some.
 const openingFrom = prev => (prev && !prev.auto ? prev.leftInRegister || 0 : 0);
 const AUTO_BY = { uid: 'auto', name: 'Automático' };
+// A missing or broken amount counts as 0 (a NaN would never equal what's saved and the close would rewrite forever).
+const num = x => (typeof x === 'number' && Number.isFinite(x) ? x : (Number.isFinite(+x) && x !== null && x !== '' ? +x : 0));
 function cashFromLive(day) {
   const S = sumStats(live.stats.filter(s => s.day === day));
   let cashSales = 0;
-  Object.entries(S.byMethod).forEach(([m, v]) => { if (isCash(m)) cashSales += v; });
-  const cashExpenses = live.expenses.filter(e => e.day === day && e.paidFrom === 'caja').reduce((t, e) => t + e.amount, 0);
+  Object.entries(S.byMethod).forEach(([m, v]) => { if (isCash(m)) cashSales += num(v); });
+  const cashExpenses = live.expenses.filter(e => e.day === day && e.paidFrom === 'caja').reduce((t, e) => t + num(e.amount), 0);
   return { cashSales, cashExpenses, active: S.tickets > 0 || S.total !== 0 || live.expenses.some(e => e.day === day) };
 }
 let autoCloseTimer = null, autoClosing = false;
+// Safety: what this phone already wrote for each day, and a hard cap per session, so a disagreement between phones
+// or a strange value can never turn into a write loop (Firebase's free plan allows 20,000 writes a day).
+const autoWritten = new Map(); // day -> { sig, at }
+let autoWrites = 0, autoStopped = false;
+const AUTO_MAX_WRITES = 30, AUTO_REWRITE_MS = 10 * 60 * 1000;
+let prevClosureCache = { day: null, value: undefined };
 function scheduleAutoClose() { clearTimeout(autoCloseTimer); autoCloseTimer = setTimeout(autoClose, 3000); }
 async function autoClose() {
   // Only with fresh server data and nothing of ours still uploading, so it never closes on a partial picture.
-  if (autoClosing || !me || !navigator.onLine || anyPending() || !['stats', 'expenses', 'closures'].every(k => serverReady[k])) return;
+  if (autoStopped || autoClosing || !me || !navigator.onLine || anyPending() || !['stats', 'expenses', 'closures'].every(k => serverReady[k])) return;
   autoClosing = true;
   try {
     const today = localDay(), lastDay = shopHM() >= AUTO_CLOSE_AT ? today : addDays(today, -1);
@@ -2903,7 +2911,12 @@ async function autoClose() {
     const days = [...candidates].filter(d => d <= lastDay && d >= liveFrom).sort();
     if (!days.length) return;
     const closures = new Map(live.closures.map(c => [c.day, c]));
-    let prev = await previousClosure(days[0]);
+    // The closure before the live window doesn't change: ask the server once per session, not every minute.
+    let prev = live.closures.filter(c => c.day < days[0]).sort((a, b) => a.day.localeCompare(b.day)).pop();
+    if (!prev) {
+      if (prevClosureCache.day !== days[0]) prevClosureCache = { day: days[0], value: await previousClosure(days[0]) };
+      prev = prevClosureCache.value;
+    }
     const b = ff.writeBatch(fs);
     let n = 0;
     for (const day of days) {
@@ -2915,13 +2928,20 @@ async function autoClose() {
       const expected = openingCash + cashSales - cashExpenses;
       const doc = { day, auto: true, closedAt: existing?.closedAt || nowIso(), openingCash, cashSales, cashExpenses, expected,
         counted: null, difference: null, withdrawn: Math.max(expected, 0), leftInRegister: 0, notes: 'Cierre automático (sin conteo; se supone que se retiró todo el efectivo)', closedBy: AUTO_BY };
-      if (!existing || existing.openingCash !== openingCash || existing.cashSales !== cashSales || existing.cashExpenses !== cashExpenses || existing.leftInRegister !== 0) {
-        b.set(dref('closures', day), doc); n++;
-      }
+      const sig = `${openingCash}|${cashSales}|${cashExpenses}`;
+      const differs = !existing || num(existing.openingCash) !== openingCash || num(existing.cashSales) !== cashSales || num(existing.cashExpenses) !== cashExpenses || existing.leftInRegister !== 0;
+      const mine = autoWritten.get(day);
+      // Already wrote exactly this recently: another phone may disagree; don't fight over it.
+      const recent = mine && mine.sig === sig && Date.now() - mine.at < AUTO_REWRITE_MS;
+      if (differs && !recent) { b.set(dref('closures', day), doc); autoWritten.set(day, { sig, at: Date.now() }); n++; }
       prev = doc;
       // Days closed by hand after this one keep their own starting cash; the chain only flows through automatic ones.
     }
-    if (n) commit(b, 'cerrar días automáticamente');
+    if (n) {
+      autoWrites += n;
+      if (autoWrites > AUTO_MAX_WRITES) { autoStopped = true; console.warn('auto close stopped: too many writes this session'); return; }
+      commit(b, 'cerrar días automáticamente');
+    }
   } finally { autoClosing = false; }
 }
 // force = also reset the form fields (tab opened, date changed, saved). Live updates only refresh the numbers,
