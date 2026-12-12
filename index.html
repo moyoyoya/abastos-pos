@@ -314,7 +314,7 @@ body:not(.can-super) .need-super{display:none!important}
   <button data-tab="sales">Ventas</button>
   <button data-tab="products" class="more-item">Productos</button>
   <button data-tab="inventory" class="more-item">Inventario</button>
-  <button data-tab="costs" class="more-item">Costos</button>
+  <button data-tab="costs" class="more-item need-admin">Costos</button>
   <button data-tab="expenses">Gastos</button>
   <button data-tab="close">Cierre</button>
   <button data-tab="backup" class="more-item">Respaldo</button>
@@ -323,7 +323,7 @@ body:not(.can-super) .need-super{display:none!important}
 <div id="moreMenu" class="more-menu hidden">
   <button data-tab="products">Productos</button>
   <button data-tab="inventory">Inventario</button>
-  <button data-tab="costs">Costos</button>
+  <button data-tab="costs" class="need-admin">Costos</button>
   <button data-tab="backup">Respaldo y ajustes</button>
 </div>
 <main>
@@ -431,7 +431,7 @@ body:not(.can-super) .need-super{display:none!important}
   </section>
 
   <!-- COSTOS -->
-  <section id="tab-costs" class="tab hidden">
+  <section id="tab-costs" class="tab hidden need-admin">
     <div class="card">
       <h2>Costo de los platillos</h2>
       <p class="hint">Cuánto cuesta hacer cada producto con los precios a los que se compraron sus insumos, y cuánto queda de margen.</p>
@@ -1410,6 +1410,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ================= pestañas ================= */
 function showTab(name) {
+  if (name === 'costs' && !canAdmin()) name = 'sell'; // Costos is for admins and the super user only
   document.querySelectorAll('.tab').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + name));
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   $('#moreBtn').classList.toggle('active', ['products', 'inventory', 'costs', 'backup'].includes(name));

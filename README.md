@@ -89,7 +89,7 @@ Day totals and inventory are adjusted by the difference. Every edit keeps the ve
 - **Preparaciones** (Más → Costos): cooked intermediates such as cooked meat, sauces or totopos. A batch uses supplies or
   other preparations and yields an amount (1 kg raw meat → 800 g cooked). Used for cost only; they don't move inventory.
 - Product recipes can mix supplies (deducted from stock when sold) and preparations (cost only). Variants can use either.
-- **Costos** tab: every dish (and variant) with cost, price, profit and margin, flagged against a target margin (admins set it).
+- **Costos** tab (admins and super user only; cashiers don't see it, but can still record purchases in Gastos): every dish (and variant) with cost, price, profit and margin, flagged against a target margin (admins set it).
   The cost comes from the latest purchase or the average of the last 3–6 purchases (switch at the top, per phone).
   Tap a dish to see its breakdown. Admins can "Fijar costo" for a supply with no purchases yet.
 
@@ -125,7 +125,7 @@ orders, print under the item on every ticket, appear in edit history, and export
 
 ## Publishing an update
 1. Upload the changed files to the repo (GitHub Pages redeploys in about a minute).
-2. Bump `VERSION = 'abastos-pos-v29'` in `sw.js` to the next number.
+2. Bump `VERSION = 'abastos-pos-v30'` in `sw.js` to the next number.
 3. Phones pick up the new version the next times they open the app with internet.
 
 ## Backups
